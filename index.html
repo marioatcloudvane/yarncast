@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YarnCast</title>
+  <link rel="stylesheet" href="styles/theme.css">
+  <link rel="stylesheet" href="styles/slides.css">
+  <link rel="stylesheet" href="styles/tree.css">
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       EDIT YOUR PRESENTATION BELOW
+       Slides are separated by a line containing only: ---
+       See FEATURE_SPEC.md for the full format reference.
+  ════════════════════════════════════════════════════════════════ -->
+  <script type="text/markdown" id="deck">
+id: cover
+type: title
+next: why-yarncast
+
+# YarnCast
+## A Non-Linear Presentation Engine
+### Your Name | 2026
+---
+id: why-yarncast
+type: numbered
+next: branch-a, branch-b, branch-c
+
+# Why Non-Linear?
+
+1. Static Decks Fail Live
+   A fixed script can't adapt when the room wants to go deeper on one topic.
+
+2. Audience Attention is Finite
+   Showing irrelevant slides loses people. Let them guide what comes next.
+
+3. Branch, Don't Bore
+   Branching lets you cover the right depth for every audience, every time.
+
+4. Always Feel Prepared
+   Every path is authored. You're not improvising — you're navigating.
+---
+id: branch-a
+type: icon-bullets
+next: joint-1
+
+# The Three Pillars
+
+1. lightning.svg | Zero Friction
+   No build step, no server, no dependencies. Double-click and you're live.
+
+2. branch.svg | Audience Control
+   Choose-your-own-adventure structure keeps every talk unique.
+
+3. chart.svg | Rich Animations
+   Progressive bar charts, FLIP morphs, and step-by-step reveals built in.
+
+4. compass.svg | Always Know Where You Are
+   The tree map shows your full presentation graph at a glance.
+---
+id: branch-b
+type: hero
+next: b1, b2
+hero-position: left
+hero-icon: branch.svg
+hero-label: DEEP DIVE
+hero-color: --color-accent-2
+category: Under the Hood
+
+What makes YarnCast tick? Choose a path to explore the **engine** or the **content format** in detail.
+---
+id: b1
+type: bar-chart
+next: joint-1
+
+# Where Time Goes in a Presentation
+
+[chart: Typical 45-min Talk]
+- Setup & housekeeping | 5 | --color-accent-3
+  Admin overhead that audiences tune out immediately.
+- Linear slide delivery | 25 | --color-accent-1
+  Content delivered regardless of audience interest level.
+- Q&A at the end | 10 | --color-accent-2
+  Questions that should have shaped the talk from the start.
+- Genuine dialogue | 5 | --color-accent-4
+  The part everyone remembers. YarnCast maximises this.
+---
+id: b2
+type: comparison
+next: joint-1
+
+[left]
+icon: x.svg
+label: TRADITIONAL FORMAT
+heading: Fixed Script
+body: Every slide is shown in order. The presenter decides what matters. Audience questions wait until the end — if there's time.
+tagline: One size fits nobody
+
+[right]
+icon: check.svg
+label: YARNCAST FORMAT
+heading: Live Navigation
+body: Branches surface what the audience actually wants to explore. Questions shape the talk in real time, not after it.
+tagline: Every talk is different
+---
+id: branch-c
+type: comparison
+next: joint-1
+
+[left]
+icon: x.svg
+label: THE OLD WORKFLOW
+heading: PowerPoint / Keynote
+body: Export a PDF, email it around, present from a USB stick — and hope the fonts survive.
+tagline: Fragile and static
+
+[right]
+icon: check.svg
+label: THE NEW WORKFLOW
+heading: YarnCast
+body: One folder. Open index.html. Everything — slides, icons, styles — is self-contained and works offline.
+tagline: Drop-in, pick-up, present
+---
+id: joint-1
+type: hero
+next: joint-2
+hero-position: right
+hero-icon: compass.svg
+hero-label: KEY INSIGHT
+hero-color: --color-accent-1
+category: The Core Idea
+
+> A great presentation is a **conversation** shaped by the room — not a monologue delivered at it.
+
+-- YarnCast Philosophy
+---
+id: joint-2
+type: hero
+next: final-1, final-2
+hero-position: left
+hero-icon: lightning.svg
+hero-label: NEXT STEPS
+hero-color: --color-accent-3
+category: Where To Go From Here
+
+You've seen what YarnCast can do. What would you like to explore next?
+---
+id: final-1
+type: numbered
+next: thank-you
+
+# Getting Started
+
+1. Copy the Folder
+   Duplicate the YarnCast folder for each new presentation. Nothing shared, nothing to break.
+
+2. Edit index.html
+   Write your slides inside the script block. The format is simple markdown-like text.
+
+3. Drop in Icons
+   Add SVG files to the icons/ folder. Reference them by filename in your slides.
+
+4. Open and Present
+   Double-click index.html. No server, no build step, no internet required.
+---
+id: final-2
+type: icon-bullets
+next: thank-you
+
+# Customising the Look
+
+1. compass.svg | Edit theme.css
+   Change colours, fonts, and spacing with CSS custom properties.
+
+2. chart.svg | Swap Icons
+   Any monochrome SVG works. Drop it in icons/ and reference it by name.
+
+3. branch.svg | Extend Slide Types
+   Add new renderer functions in renderer.js for completely custom layouts.
+
+4. lightning.svg | Ship It
+   Zip the folder, attach it to an email, or host it on any static file server.
+---
+id: thank-you
+type: title
+
+# Thank You
+## Questions?
+### github.com/you/yarncast
+  </script>
+  <!-- ═══════════════════════════════════════════════════════════════
+       END OF PRESENTATION CONTENT
+  ════════════════════════════════════════════════════════════════ -->
+
+  <!-- Presentation viewport -->
+  <div id="viewport">
+    <div id="slide-container">
+      <!-- Tree button (always visible) -->
+      <div id="toolbar">
+        <button id="btn-tree" title="View presentation map (T)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/>
+            <line x1="12" y1="7" x2="12" y2="12"/><line x1="12" y1="12" x2="5" y2="17"/><line x1="12" y1="12" x2="19" y2="17"/>
+          </svg>
+          Map
+        </button>
+      </div>
+      <!-- Slides render here -->
+    </div>
+  </div>
+
+  <!-- Tree overlay -->
+  <div id="tree-overlay">
+    <div id="tree-toolbar">
+      <h2>Presentation Map</h2>
+      <button id="btn-tree-close">✕ Go back</button>
+    </div>
+    <div id="tree-canvas">
+      <div id="tree-graph"></div>
+    </div>
+  </div>
+
+  <!-- Scripts — loaded in dependency order, no ES modules (file:// compatible) -->
+  <script src="src/parser.js"></script>
+  <script src="src/renderer.js"></script>
+  <script src="src/animator.js"></script>
+  <script src="src/tree.js"></script>
+  <script src="src/engine.js"></script>
+
+</body>
+</html>

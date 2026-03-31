@@ -1,0 +1,115 @@
+/* YarnCast — Tree overlay styles */
+
+#tree-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(10, 14, 26, 0.92);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+#tree-overlay.visible {
+  opacity: 1;
+  pointer-events: all;
+}
+
+#tree-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.5rem;
+  flex-shrink: 0;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+#tree-toolbar h2 {
+  font-family: var(--font-family);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: rgba(255,255,255,0.6);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#btn-tree-close {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 6px;
+  color: rgba(255,255,255,0.7);
+  padding: 0.4em 1em;
+  font-family: var(--font-family);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+#btn-tree-close:hover { background: rgba(255,255,255,0.18); color: #fff; }
+
+#tree-canvas {
+  flex: 1;
+  overflow: auto;
+  position: relative;
+  padding: 2rem;
+}
+
+#tree-graph {
+  position: relative;
+  /* width/height set dynamically */
+  min-width: 100%;
+  min-height: 100%;
+}
+
+#tree-edges {
+  position: absolute;
+  top: 0; left: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* Tree node */
+.tree-node {
+  position: absolute;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+.tree-node:hover { transform: scale(1.06); }
+
+.tree-thumb-wrap {
+  border: 2px solid rgba(255,255,255,0.2);
+  border-radius: 6px;
+  overflow: hidden;
+  position: relative;
+  background: #f5f5f5;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.tree-node.current .tree-thumb-wrap {
+  border-color: var(--color-accent-1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-1) 40%, transparent),
+              0 4px 20px rgba(0,0,0,0.5);
+}
+
+.tree-thumb-inner {
+  position: absolute;
+  top: 0; left: 0;
+  transform-origin: top left;
+  pointer-events: none;
+}
+
+.tree-node-label {
+  margin-top: 0.4rem;
+  font-family: var(--font-family);
+  font-size: 0.7rem;
+  color: rgba(255,255,255,0.5);
+  text-align: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tree-node.current .tree-node-label { color: var(--color-accent-1); font-weight: 600; }
+
+/* Zoom transition */
+#tree-overlay.zooming {
+  transition: transform 0.5s ease-in-out, opacity 0.5s ease-in-out;
+}
