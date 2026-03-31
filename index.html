@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="styles/theme.css">
   <link rel="stylesheet" href="styles/slides.css">
   <link rel="stylesheet" href="styles/tree.css">
+  <link rel="stylesheet" href="styles/presenter.css">
 </head>
 <body>
 
@@ -16,178 +17,170 @@
        See FEATURE_SPEC.md for the full format reference.
   ════════════════════════════════════════════════════════════════ -->
   <script type="text/markdown" id="deck">
+duration: 20
+title: YarnCast v2 Demo
+
+[mosaic]
+1. lightning.svg | What's New
+2. chart.svg | Data
+3. compass.svg | Navigation
+4. branch.svg | Flow
+
+---
 id: cover
 type: title
-next: why-yarncast
+next: thesis
+mosaic-highlight: 1
 
-# YarnCast
-## A Non-Linear Presentation Engine
-### Your Name | 2026
+# YarnCast v2
+## The Speaker's Instrument
+### 2026
 ---
-id: why-yarncast
-type: numbered
-next: branch-a, branch-b, branch-c
+id: thesis
+type: statement
+next: the-shift
+weight: heavy
+transition: vanish
+mood: gravity
 
-# Why Non-Linear?
-
-1. Static Decks Fail Live
-   A fixed script can't adapt when the room wants to go deeper on one topic.
-
-2. Audience Attention is Finite
-   Showing irrelevant slides loses people. Let them guide what comes next.
-
-3. Branch, Don't Bore
-   Branching lets you cover the right depth for every audience, every time.
-
-4. Always Feel Prepared
-   Every path is authored. You're not improvising — you're navigating.
+The audience is not your audience. The room is.
 ---
-id: branch-a
-type: icon-bullets
-next: joint-1
+id: the-shift
+type: tension
+next: metric-demo
+mosaic-highlight: 2
 
-# The Three Pillars
+[before]
+# The Old Way
+body: A fixed script, delivered to a passive audience, in a pre-determined order.
 
-1. lightning.svg | Zero Friction
-   No build step, no server, no dependencies. Double-click and you're live.
-
-2. branch.svg | Audience Control
-   Choose-your-own-adventure structure keeps every talk unique.
-
-3. chart.svg | Rich Animations
-   Progressive bar charts, FLIP morphs, and step-by-step reveals built in.
-
-4. compass.svg | Always Know Where You Are
-   The tree map shows your full presentation graph at a glance.
+[after]
+# The New Way
+body: A living conversation — branching, responsive, shaped by the room in real time.
 ---
-id: branch-b
+id: metric-demo
+type: metric
+next: branch-explore
+background: navy
+ambient: on
+mosaic-highlight: 2
+
+47%
+Reduction in audience drop-off
+Compared to linear decks of the same length
+---
+id: branch-explore
 type: hero
-next: b1, b2
+next: path-sequence, path-pulse, path-classic
 hero-position: left
 hero-icon: branch.svg
-hero-label: DEEP DIVE
+hero-label: EXPLORE V2
 hero-color: --color-accent-2
-category: Under the Hood
+category: New Slide Types
 
-What makes YarnCast tick? Choose a path to explore the **engine** or the **content format** in detail.
+YarnCast v2 adds six new slide types. Choose a path to see them.
 ---
-id: b1
+id: path-sequence
+type: sequence
+next: convergence
+mosaic-highlight: 3
+
+# How a Talk Comes Together
+
+1. Discovery
+   The speaker reads the room in the first two minutes.
+
+2. Navigation
+   Branch points let the audience guide the depth of coverage.
+
+3. Resolution
+   Convergence slides reunite all paths at the key moment.
+
+4. Landing
+   A statement or blackout gives the audience space to absorb.
+---
+id: path-pulse
+type: pulse
+next: convergence
+viz: ring
+ambient: on
+mosaic-highlight: 2
+
+# Where Attention Goes
+
+- First 90 seconds | 45 | --color-accent-1
+  The window when impressions form. Never waste it on housekeeping.
+- Core narrative | 35 | --color-accent-2
+  The work the slides actually do.
+- Branch exploration | 15 | --color-accent-3
+  Audience-directed depth. The most memorable part.
+- Wrap-up | 5 | --color-accent-4
+  Brief. The audience already knows where you landed.
+---
+id: path-classic
 type: bar-chart
-next: joint-1
+next: convergence
+mosaic-highlight: 2
 
-# Where Time Goes in a Presentation
+# Slide Type Usage in the Wild
 
-[chart: Typical 45-min Talk]
-- Setup & housekeeping | 5 | --color-accent-3
-  Admin overhead that audiences tune out immediately.
-- Linear slide delivery | 25 | --color-accent-1
-  Content delivered regardless of audience interest level.
-- Q&A at the end | 10 | --color-accent-2
-  Questions that should have shaped the talk from the start.
-- Genuine dialogue | 5 | --color-accent-4
-  The part everyone remembers. YarnCast maximises this.
+[chart: YarnCast v1]
+- Title + Hero | 20 | --color-accent-2
+  Entry points and transitions.
+- Numbered + Icon | 45 | --color-accent-1
+  Step-by-step reveals dominate.
+- Comparison | 20 | --color-accent-3
+  The VS moment.
+- Bar Chart | 15 | --color-accent-4
+  Data moments.
+
+[chart: YarnCast v2]
+- Statement + Metric | 25 | --color-accent-2
+  High-impact anchor slides.
+- Tension + Sequence | 30 | --color-accent-1
+  Narrative and process.
+- Pulse + Spotlight | 20 | --color-accent-3
+  Data and image moments.
+- Classic types | 25 | --color-accent-4
+  Unchanged and fully compatible.
 ---
-id: b2
-type: comparison
-next: joint-1
+id: convergence
+type: blackout
+next: light-statement
+ambient: on
 
-[left]
-icon: x.svg
-label: TRADITIONAL FORMAT
-heading: Fixed Script
-body: Every slide is shown in order. The presenter decides what matters. Audience questions wait until the end — if there's time.
-tagline: One size fits nobody
-
-[right]
-icon: check.svg
-label: YARNCAST FORMAT
-heading: Live Navigation
-body: Branches surface what the audience actually wants to explore. Questions shape the talk in real time, not after it.
-tagline: Every talk is different
+A moment before the next idea.
 ---
-id: branch-c
-type: comparison
-next: joint-1
+id: light-statement
+type: statement
+next: final-numbered
+weight: light
 
-[left]
-icon: x.svg
-label: THE OLD WORKFLOW
-heading: PowerPoint / Keynote
-body: Export a PDF, email it around, present from a USB stick — and hope the fonts survive.
-tagline: Fragile and static
-
-[right]
-icon: check.svg
-label: THE NEW WORKFLOW
-heading: YarnCast
-body: One folder. Open index.html. Everything — slides, icons, styles — is self-contained and works offline.
-tagline: Drop-in, pick-up, present
+Every talk is different. That is the point.
 ---
-id: joint-1
-type: hero
-next: joint-2
-hero-position: right
-hero-icon: compass.svg
-hero-label: KEY INSIGHT
-hero-color: --color-accent-1
-category: The Core Idea
-
-> A great presentation is a **conversation** shaped by the room — not a monologue delivered at it.
-
--- YarnCast Philosophy
----
-id: joint-2
-type: hero
-next: final-1, final-2
-hero-position: left
-hero-icon: lightning.svg
-hero-label: NEXT STEPS
-hero-color: --color-accent-3
-category: Where To Go From Here
-
-You've seen what YarnCast can do. What would you like to explore next?
----
-id: final-1
+id: final-numbered
 type: numbered
 next: thank-you
 
-# Getting Started
+# What You Can Do Now
 
-1. Copy the Folder
-   Duplicate the YarnCast folder for each new presentation. Nothing shared, nothing to break.
+1. Use the New Types
+   statement, metric, tension, pulse, sequence, blackout, spotlight — all ready.
 
-2. Edit index.html
-   Write your slides inside the script block. The format is simple markdown-like text.
+2. Press F for Focus Mode
+   Dim the slide and highlight any region with a click.
 
-3. Drop in Icons
-   Add SVG files to the icons/ folder. Reference them by filename in your slides.
+3. Press M for Mosaic
+   Show the audience a structural overview at any time.
 
-4. Open and Present
-   Double-click index.html. No server, no build step, no internet required.
----
-id: final-2
-type: icon-bullets
-next: thank-you
-
-# Customising the Look
-
-1. compass.svg | Edit theme.css
-   Change colours, fonts, and spacing with CSS custom properties.
-
-2. chart.svg | Swap Icons
-   Any monochrome SVG works. Drop it in icons/ and reference it by name.
-
-3. branch.svg | Extend Slide Types
-   Add new renderer functions in renderer.js for completely custom layouts.
-
-4. lightning.svg | Ship It
-   Zip the folder, attach it to an email, or host it on any static file server.
+4. Press P for Presenter View
+   Open a private cockpit with time tracking and neighbourhood cards.
 ---
 id: thank-you
 type: title
 
 # Thank You
-## Questions?
+## Press T for the map
 ### github.com/you/yarncast
   </script>
   <!-- ═══════════════════════════════════════════════════════════════
@@ -208,7 +201,14 @@ type: title
         </button>
       </div>
       <!-- Slides render here -->
+      <!-- Focus Mode overlay -->
+      <div id="focus-overlay"></div>
     </div>
+  </div>
+
+  <!-- Mosaic overlay -->
+  <div id="mosaic-overlay">
+    <div id="mosaic-grid"></div>
   </div>
 
   <!-- Tree overlay -->
@@ -228,6 +228,7 @@ type: title
   <script src="src/animator.js"></script>
   <script src="src/tree.js"></script>
   <script src="src/engine.js"></script>
+  <script src="src/presenter.js"></script>
 
 </body>
 </html>

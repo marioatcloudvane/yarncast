@@ -15,6 +15,9 @@ YC.engine = {
   _branchCards:       null,
   _branchFocusedIdx:  0,
   _branchUpdateFocus: null,
+  reducedMotion:      false,
+  _autoAdvanceTimer:  null,
+  _presenterControlled: false,
 
   // ── Init ──────────────────────────────────────────────────────────
 
@@ -25,6 +28,12 @@ YC.engine = {
     const text = deckEl.textContent;
     if (!text.trim()) { YC.engine._fatal('No slides found. Check your deck content.'); return; }
 
+    // Check reduced motion
+    YC.engine.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', e => {
+      YC.engine.reducedMotion = e.matches;
+    });
+
     const result = YC.parse(text);
 
     if (result.errors && result.errors.length) {
@@ -34,6 +43,13 @@ YC.engine = {
 
     YC.engine.graph = result;
     YC.engine.visitedBranches = new Set();
+
+    // Detect presenter mode
+    const isPresenter = new URLSearchParams(window.location.search).has('presenter');
+    if (isPresenter && YC.presenter) {
+      YC.presenter._initPresenterView(result);
+      return;
+    }
 
     // Pre-render thumbnails for tree overlay and branch cards
     YC.engine.thumbnailCache = YC.tree.buildThumbnailCache(result);
@@ -46,6 +62,9 @@ YC.engine = {
 
     // Wire inputs
     YC.engine._wireInputs();
+
+    // Init presenter channel
+    if (YC.presenter) YC.presenter._initChannel(result);
   },
 
   // ── Current state ─────────────────────────────────────────────────
@@ -67,21 +86,65 @@ YC.engine = {
     const { slideId, step } = YC.engine._current();
     const graph = YC.engine.graph;
 
+    // Stop any ambient animations on outgoing slide
+    YC.ambient.stop();
+
     let slideEl;
+    let currentSlide = null;
 
     if (slideId.startsWith('__branch__')) {
       const parentId = slideId.slice('__branch__'.length);
       const parentSlide = graph.slides.get(parentId);
-      slideEl = YC.renderers.branch(parentSlide, graph, YC.engine.thumbnailCache, 0);
+      // Pass null so renderer computes default focus (first unvisited)
+      slideEl = YC.renderers.branch(parentSlide, graph, YC.engine.thumbnailCache, null);
       YC.engine._bindBranchCards(slideEl, parentSlide);
+
+      // Branch momentum: auto-advance if all visited and convergence exists
+      const nextIds = parentSlide.next;
+      const visitedSet = YC.engine.visitedBranches;
+      const allVisited = nextIds.every(id => visitedSet.has(parentId + ':' + id));
+      if (allVisited) {
+        const convergenceId = YC.engine._findConvergenceSlide(parentId);
+        if (convergenceId) {
+          YC.engine._autoAdvanceTimer = setTimeout(() => {
+            YC.engine.navigateTo(convergenceId);
+          }, 1500);
+        }
+      }
     } else {
-      const slide = graph.slides.get(slideId);
-      if (!slide) { YC.engine._fatal(`Slide "${slideId}" not found.`); return; }
-      slideEl = YC.renderers.render(slide, step);
+      currentSlide = graph.slides.get(slideId);
+      if (!currentSlide) { YC.engine._fatal(`Slide "${slideId}" not found.`); return; }
+      slideEl = YC.renderers.render(currentSlide, step);
     }
 
-    if (animate && direction) {
-      YC.animate.push(container, slideEl, direction);
+    const useVanish = animate && direction === 'forward' && currentSlide && currentSlide.data && currentSlide.data.transition === 'vanish';
+
+    const afterInsert = () => {
+      // Start metric count-up if applicable
+      if (currentSlide && currentSlide.type === 'metric') {
+        const pane = container.querySelector('.slide-pane.active');
+        const metricEl = pane && pane.querySelector('.slide-metric');
+        if (metricEl) {
+          YC.animate.metricCountUp(metricEl, currentSlide.data);
+        }
+      }
+      // Start ambient if applicable
+      if (currentSlide) {
+        const pane = container.querySelector('.slide-pane.active');
+        const sl = pane && pane.querySelector('.slide');
+        if (sl) YC.ambient.start(sl, currentSlide);
+      }
+      // Broadcast to presenter
+      if (YC.presenter) YC.presenter._broadcast({ type: 'state', slideId, step, history: YC.engine.history });
+    };
+
+    if (useVanish) {
+      // Dismiss focus/mosaic instantly before vanish
+      YC.focus._dismissInstant();
+      YC.mosaic._dismissInstant();
+      YC.animate.vanish(container, slideEl, direction).then(afterInsert);
+    } else if (animate && direction) {
+      YC.animate.push(container, slideEl, direction).then(afterInsert);
     } else {
       // Replace without animation (uses first-appear fade-in)
       const existing = container.querySelector('.slide-pane.active');
@@ -91,6 +154,7 @@ YC.engine = {
       pane.appendChild(slideEl);
       container.appendChild(pane);
       pane.addEventListener('animationend', () => pane.classList.remove('first-appear'), { once: true });
+      afterInsert();
     }
   },
 
@@ -98,6 +162,13 @@ YC.engine = {
 
   async advance() {
     if (YC.engine._navigating) return;
+    if (YC.engine._presenterControlled) return;
+
+    // Dismiss focus/mosaic on navigation
+    YC.focus.dismiss();
+    YC.mosaic.dismiss();
+    if (YC.engine._autoAdvanceTimer) { clearTimeout(YC.engine._autoAdvanceTimer); YC.engine._autoAdvanceTimer = null; }
+
     YC.engine._navigating = true;
     try {
       const { slideId, step } = YC.engine._current();
@@ -118,14 +189,19 @@ YC.engine = {
             await YC.animate.barGrow(slideEl, slide, newStep);
           } else if (slide.type === 'numbered' || slide.type === 'icon-bullets') {
             await YC.animate.morph(slideEl, slide, newStep);
+          } else if (slide.type === 'tension') {
+            await YC.animate.tensionReveal(slideEl, slide, newStep);
+          } else if (slide.type === 'pulse') {
+            await YC.animate.pulseReveal(slideEl, slide, newStep);
+          } else if (slide.type === 'sequence') {
+            await YC.animate.sequenceMorph(slideEl, slide, newStep);
           }
         }
+        if (YC.presenter) YC.presenter._broadcast({ type: 'state', slideId, step: newStep, history: YC.engine.history });
         return;
       }
 
       // ── Branch re-entry check ──────────────────────────────────────
-      // Before following next, check if we're at the end of a branch subtree
-      // and unvisited sibling branches remain.
       const next = slide.next;
       const branchPointId = YC.engine._activeBranchPointId();
 
@@ -137,7 +213,6 @@ YC.engine = {
             targetId => !YC.engine.visitedBranches.has(branchPointId + ':' + targetId)
           );
           if (hasUnvisited) {
-            // Bounce back to the branch selection screen
             YC.engine.history.push({ slideId: '__branch__' + branchPointId, step: 0 });
             YC.engine._displayCurrent({ animate: true, direction: 'back' });
             return;
@@ -163,7 +238,13 @@ YC.engine = {
 
   async back() {
     if (YC.engine._navigating) return;
+    if (YC.engine._presenterControlled) return;
     if (YC.engine.history.length <= 1) return;
+
+    YC.focus.dismiss();
+    YC.mosaic.dismiss();
+    if (YC.engine._autoAdvanceTimer) { clearTimeout(YC.engine._autoAdvanceTimer); YC.engine._autoAdvanceTimer = null; }
+
     YC.engine._navigating = true;
     try {
       const prevState = YC.engine._current();
@@ -193,6 +274,30 @@ YC.engine = {
             return;
           }
         }
+        if (slide && slide.type === 'tension') {
+          const pane = document.getElementById('slide-container').querySelector('.slide-pane.active');
+          const slideEl = pane?.querySelector('.slide');
+          if (slideEl) {
+            await YC.animate.tensionRevealBack(slideEl, slide, newState.step);
+            return;
+          }
+        }
+        if (slide && slide.type === 'pulse') {
+          const pane = document.getElementById('slide-container').querySelector('.slide-pane.active');
+          const slideEl = pane?.querySelector('.slide');
+          if (slideEl) {
+            await YC.animate.pulseRevealBack(slideEl, slide, newState.step);
+            return;
+          }
+        }
+        if (slide && slide.type === 'sequence') {
+          const pane = document.getElementById('slide-container').querySelector('.slide-pane.active');
+          const slideEl = pane?.querySelector('.slide');
+          if (slideEl) {
+            await YC.animate.sequenceMorphBack(slideEl, slide, newState.step);
+            return;
+          }
+        }
       }
 
       YC.engine._displayCurrent({ animate: true, direction: 'back' });
@@ -203,6 +308,9 @@ YC.engine = {
 
   async navigateTo(targetId, options) {
     if (YC.engine._navigating) return;
+    YC.focus.dismiss();
+    YC.mosaic.dismiss();
+    if (YC.engine._autoAdvanceTimer) { clearTimeout(YC.engine._autoAdvanceTimer); YC.engine._autoAdvanceTimer = null; }
     YC.engine._navigating = true;
     try {
       const target = YC.engine.graph.slides.get(targetId);
@@ -295,16 +403,19 @@ YC.engine = {
   // ── Branch card binding ───────────────────────────────────────────
 
   _bindBranchCards(slideEl, parentSlide) {
-    let focusedIdx = 0;
     const cards = slideEl.querySelectorAll('.branch-card');
+
+    // Determine initial focused index from DOM (renderer set .focused on the right card)
+    let focusedIdx = 0;
+    cards.forEach((c, i) => { if (c.classList.contains('focused')) focusedIdx = i; });
 
     const updateFocus = () => {
       cards.forEach((c, i) => c.classList.toggle('focused', i === focusedIdx));
     };
-    updateFocus();
 
     cards.forEach(card => {
       card.addEventListener('click', () => {
+        if (YC.engine._presenterControlled) return;
         YC.engine.visitedBranches.add(parentSlide.id + ':' + card.dataset.targetId);
         YC.engine.navigateTo(card.dataset.targetId);
       });
@@ -325,39 +436,85 @@ YC.engine = {
     // Click anywhere on slide (except buttons/interactive)
     container.addEventListener('click', e => {
       if (e.target.closest('.branch-card, #btn-tree, button')) return;
+      // Focus mode: handle click as focus placement
+      if (YC.focus._active) {
+        YC.focus._handleClick(e);
+        return;
+      }
+      if (YC.engine._presenterControlled) return;
       YC.engine.advance();
     });
 
     // Keyboard
     document.addEventListener('keydown', e => {
       const isBranch = YC.engine._isBranchScreen();
+
+      // Mosaic overlay captures arrow keys and certain keys
+      if (YC.mosaic._active) {
+        switch (e.key) {
+          case 'ArrowRight':
+            e.preventDefault();
+            YC.mosaic._cycleHighlight(1);
+            return;
+          case 'ArrowLeft':
+            e.preventDefault();
+            YC.mosaic._cycleHighlight(-1);
+            return;
+          case 'Escape':
+          case 'm': case 'M':
+            e.preventDefault();
+            YC.mosaic.dismiss();
+            return;
+          default:
+            // Any other key (space, etc): dismiss mosaic
+            if (e.key === ' ') { e.preventDefault(); YC.mosaic.dismiss(); }
+            return;
+        }
+      }
+
       switch (e.key) {
         case ' ':
           e.preventDefault();
-          isBranch ? YC.engine._branchSelectFocused() : YC.engine.advance();
+          if (isBranch) { YC.engine._branchSelectFocused(); }
+          else { YC.focus.dismiss(); YC.engine.advance(); }
           break;
         case 'ArrowRight':
           e.preventDefault();
-          isBranch ? YC.engine._branchMoveFocus(1) : YC.engine.advance();
+          if (isBranch) { YC.engine._branchMoveFocus(1); }
+          else { YC.focus.dismiss(); YC.engine.advance(); }
           break;
         case 'ArrowLeft':
           e.preventDefault();
-          isBranch ? YC.engine._branchMoveFocus(-1) : YC.engine.back();
+          if (isBranch) { YC.engine._branchMoveFocus(-1); }
+          else { YC.focus.dismiss(); YC.engine.back(); }
           break;
         case 'Escape':
           YC.tree.close();
+          YC.focus.dismiss();
+          YC.mosaic.dismiss();
           break;
         case 'Enter':
           if (isBranch) YC.engine._branchSelectFocused();
           break;
-        case 't':
-        case 'T':
+        case 't': case 'T':
           YC.tree.open(
             YC.engine.graph,
             YC.engine._current().slideId,
             YC.engine.thumbnailCache,
             (id, opts) => YC.engine.navigateTo(id, opts)
           );
+          break;
+        case 'p': case 'P':
+          if (YC.presenter) YC.presenter.open();
+          break;
+        case 'f': case 'F': {
+          const slide = YC.engine._currentSlide();
+          if (!slide || slide.type === 'blackout' || YC.engine._isBranchScreen()) break;
+          YC.focus.toggle();
+          break;
+        }
+        case 'm': case 'M':
+          YC.mosaic.toggle();
           break;
       }
     });
@@ -415,4 +572,243 @@ YC.engine = {
         <p>${message}</p>
       </div>`;
   },
+};
+
+// ── Ambient Progression ────────────────────────────────────────────
+
+YC.ambient = {
+  _slideEl: null,
+  _slide:   null,
+  _paused:  false,
+
+  start(slideEl, slide) {
+    YC.ambient.stop();
+    if (YC.engine.reducedMotion) return;
+    if (!slide || !['metric', 'pulse', 'blackout'].includes(slide.type)) return;
+    if (slide.data && slide.data.ambient === false) return;
+
+    YC.ambient._slideEl = slideEl;
+    YC.ambient._slide   = slide;
+
+    if (slide.type === 'blackout') {
+      const hint = slideEl.querySelector('.blackout-hint');
+      if (hint) hint.classList.add('running');
+    } else if (slide.type === 'metric') {
+      const overlay = slideEl.querySelector('.metric-ambient');
+      if (overlay) overlay.classList.add('running');
+    }
+    // pulse ambient: subtle (currently CSS-only via class)
+  },
+
+  stop() {
+    if (!YC.ambient._slideEl) return;
+    const slideEl = YC.ambient._slideEl;
+    const hint = slideEl.querySelector('.blackout-hint');
+    if (hint) hint.classList.remove('running');
+    const overlay = slideEl.querySelector('.metric-ambient');
+    if (overlay) overlay.classList.remove('running');
+    YC.ambient._slideEl = null;
+    YC.ambient._slide   = null;
+  },
+
+  pause() {
+    if (!YC.ambient._slideEl || YC.ambient._paused) return;
+    YC.ambient._paused = true;
+    const slideEl = YC.ambient._slideEl;
+    const hint = slideEl.querySelector('.blackout-hint');
+    if (hint) hint.style.animationPlayState = 'paused';
+    const overlay = slideEl.querySelector('.metric-ambient');
+    if (overlay) overlay.style.animationPlayState = 'paused';
+  },
+
+  resume() {
+    if (!YC.ambient._slideEl || !YC.ambient._paused) return;
+    YC.ambient._paused = false;
+    const slideEl = YC.ambient._slideEl;
+    const hint = slideEl.querySelector('.blackout-hint');
+    if (hint) hint.style.animationPlayState = '';
+    const overlay = slideEl.querySelector('.metric-ambient');
+    if (overlay) overlay.style.animationPlayState = '';
+  }
+};
+
+// ── Focus Mode ─────────────────────────────────────────────────────
+
+YC.focus = {
+  _active: false,
+
+  toggle() {
+    if (YC.focus._active) {
+      YC.focus.dismiss();
+    } else {
+      // Dismiss mosaic first
+      YC.mosaic._dismissInstant();
+      YC.focus._active = true;
+      const overlay = document.getElementById('focus-overlay');
+      if (overlay) {
+        overlay.style.background = 'radial-gradient(circle at 50% 50%, transparent 14%, rgba(0,0,0,0.5) 18%)';
+        overlay.classList.add('active');
+        overlay.style.pointerEvents = 'all';
+        // Wait for click to place focus point
+      }
+      YC.ambient.pause();
+    }
+  },
+
+  _handleClick(e) {
+    if (!YC.focus._active) return;
+    const container = document.getElementById('slide-container');
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width * 100).toFixed(1);
+    const y = ((e.clientY - rect.top)  / rect.height * 100).toFixed(1);
+
+    const overlay = document.getElementById('focus-overlay');
+    if (overlay) {
+      overlay.style.transition = 'background 0.2s ease-out';
+      overlay.style.background = `radial-gradient(circle at ${x}% ${y}%, transparent 14%, rgba(0,0,0,0.5) 18%)`;
+    }
+  },
+
+  dismiss() {
+    if (!YC.focus._active) return;
+    YC.focus._active = false;
+    const overlay = document.getElementById('focus-overlay');
+    if (overlay) {
+      overlay.classList.remove('active');
+      overlay.style.pointerEvents = '';
+      overlay.style.background = '';
+    }
+    YC.ambient.resume();
+  },
+
+  _dismissInstant() {
+    if (!YC.focus._active) return;
+    YC.focus._active = false;
+    const overlay = document.getElementById('focus-overlay');
+    if (overlay) {
+      overlay.style.transition = 'none';
+      overlay.classList.remove('active');
+      overlay.style.pointerEvents = '';
+      overlay.style.background = '';
+      // Re-enable transition on next frame
+      requestAnimationFrame(() => { if (overlay) overlay.style.transition = ''; });
+    }
+    YC.ambient.resume();
+  }
+};
+
+// ── Mosaic Overlay ─────────────────────────────────────────────────
+
+YC.mosaic = {
+  _active:    false,
+  _highlight: 0,   // 1-based, 0 = none
+  _cells:     null,
+
+  toggle() {
+    if (YC.mosaic._active) {
+      YC.mosaic.dismiss();
+    } else {
+      YC.mosaic.open();
+    }
+  },
+
+  open() {
+    const graph = YC.engine.graph;
+    if (!graph || !graph.preamble || !graph.preamble.mosaic) return; // no mosaic defined
+
+    // Dismiss focus first
+    YC.focus._dismissInstant();
+    YC.mosaic._active = true;
+
+    // Determine initial highlight from current slide
+    const currentSlide = YC.engine._currentSlide();
+    YC.mosaic._highlight = (currentSlide && currentSlide.data && currentSlide.data.mosaicHighlight) || 0;
+
+    // Build grid cells
+    YC.mosaic._buildCells(graph.preamble.mosaic);
+    YC.mosaic._updateHighlight();
+
+    const overlay = document.getElementById('mosaic-overlay');
+    if (overlay) overlay.classList.add('visible');
+
+    YC.ambient.pause();
+  },
+
+  _buildCells(items) {
+    const grid = document.getElementById('mosaic-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    YC.mosaic._cells = null;
+    items.forEach((item, i) => {
+      const cell = document.createElement('div');
+      cell.className = 'mosaic-cell';
+      cell.dataset.idx = i + 1; // 1-based
+
+      const num = document.createElement('div');
+      num.className = 'mosaic-cell-num';
+      num.textContent = i + 1;
+      cell.appendChild(num);
+
+      const img = document.createElement('img');
+      img.src = './icons/' + item.icon;
+      img.alt = item.label || '';
+      img.onerror = function() { this.style.display = 'none'; };
+      cell.appendChild(img);
+
+      const label = document.createElement('div');
+      label.className = 'mosaic-cell-label';
+      label.textContent = item.label;
+      cell.appendChild(label);
+
+      grid.appendChild(cell);
+    });
+    YC.mosaic._cells = [...grid.querySelectorAll('.mosaic-cell')];
+  },
+
+  _updateHighlight() {
+    const cells = YC.mosaic._cells;
+    if (!cells) return;
+    const h = YC.mosaic._highlight;
+    cells.forEach(cell => {
+      const idx = parseInt(cell.dataset.idx, 10);
+      cell.classList.toggle('highlighted', idx === h);
+      cell.classList.toggle('dimmed', h > 0 && idx !== h);
+    });
+  },
+
+  _cycleHighlight(delta) {
+    const cells = YC.mosaic._cells;
+    if (!cells) return;
+    const total = cells.length;
+    if (total === 0) return;
+    if (YC.mosaic._highlight === 0) {
+      YC.mosaic._highlight = delta > 0 ? 1 : total;
+    } else {
+      YC.mosaic._highlight = ((YC.mosaic._highlight - 1 + delta + total) % total) + 1;
+    }
+    YC.mosaic._updateHighlight();
+  },
+
+  dismiss() {
+    if (!YC.mosaic._active) return;
+    YC.mosaic._active = false;
+    YC.mosaic._highlight = 0;
+    const overlay = document.getElementById('mosaic-overlay');
+    if (overlay) overlay.classList.remove('visible');
+    YC.ambient.resume();
+  },
+
+  _dismissInstant() {
+    if (!YC.mosaic._active) return;
+    YC.mosaic._active = false;
+    YC.mosaic._highlight = 0;
+    const overlay = document.getElementById('mosaic-overlay');
+    if (overlay) {
+      overlay.style.transition = 'none';
+      overlay.classList.remove('visible');
+      requestAnimationFrame(() => { if (overlay) overlay.style.transition = ''; });
+    }
+    YC.ambient.resume();
+  }
 };

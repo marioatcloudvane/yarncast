@@ -17,7 +17,17 @@ YC.parse = function(text) {
   const slides = new Map();
   const errors = [];
 
-  for (const chunk of chunks) {
+  // ── Preamble detection ──
+  let preamble = null;
+  let slideChunks = chunks;
+
+  if (chunks.length > 0 && !chunks[0].match(/^id:/m)) {
+    // First chunk has no 'id:' field — it's a preamble
+    preamble = YC._parsePreamble(chunks[0]);
+    slideChunks = chunks.slice(1);
+  }
+
+  for (const chunk of slideChunks) {
     const slide = YC._parseSlide(chunk, errors);
     if (!slide) continue;
     if (slides.has(slide.id)) {
@@ -46,7 +56,35 @@ YC.parse = function(text) {
     slide.next = valid;
   }
 
-  return { slides, entryId, errors };
+  return { slides, entryId, errors, preamble };
+};
+
+YC._parsePreamble = function(chunk) {
+  const lines = chunk.split('\n');
+  const result = { duration: null, title: null, mosaic: null };
+
+  let inMosaic = false;
+  const mosaicItems = [];
+
+  for (const line of lines) {
+    const tl = line.trim();
+    if (tl === '[mosaic]') { inMosaic = true; continue; }
+    if (inMosaic) {
+      const mm = tl.match(/^(\d+)\.\s+([^\|]+\.svg)\s*\|\s*(.+)$/i);
+      if (mm) mosaicItems.push({ icon: mm[2].trim(), label: mm[3].trim() });
+      continue;
+    }
+    const kv = tl.match(/^([a-zA-Z0-9_-]+):\s*(.*)$/);
+    if (kv) {
+      const key = kv[1].trim().toLowerCase();
+      const val = kv[2].trim();
+      if (key === 'duration') result.duration = parseInt(val, 10) || null;
+      else if (key === 'title') result.title = val;
+    }
+  }
+
+  if (mosaicItems.length >= 2) result.mosaic = mosaicItems;
+  return result;
 };
 
 YC._parseSlide = function(chunk, errors) {
@@ -79,17 +117,36 @@ YC._parseSlide = function(chunk, errors) {
 
   const base = { id: meta.id, type: meta.type, next, data: {}, stepCount: 0 };
 
+  let slide;
   switch (meta.type) {
-    case 'title':       return YC._parseTitle(base, body);
-    case 'numbered':    return YC._parseNumbered(base, body);
-    case 'icon-bullets':return YC._parseIconBullets(base, body);
-    case 'hero':        return YC._parseHero(base, meta, body);
-    case 'comparison':  return YC._parseComparison(base, body);
-    case 'bar-chart':   return YC._parseBarChart(base, body);
+    case 'title':       slide = YC._parseTitle(base, body); break;
+    case 'numbered':    slide = YC._parseNumbered(base, body); break;
+    case 'icon-bullets':slide = YC._parseIconBullets(base, body); break;
+    case 'hero':        slide = YC._parseHero(base, meta, body); break;
+    case 'comparison':  slide = YC._parseComparison(base, body); break;
+    case 'bar-chart':   slide = YC._parseBarChart(base, body); break;
+    case 'statement':   slide = YC._parseStatement(base, meta, body); break;
+    case 'metric':      slide = YC._parseMetric(base, meta, body); break;
+    case 'tension':     slide = YC._parseTension(base, body); break;
+    case 'pulse':       slide = YC._parsePulse(base, meta, body); break;
+    case 'sequence':    slide = YC._parseSequence(base, meta, body); break;
+    case 'blackout':    slide = YC._parseBlackout(base, meta, body); break;
+    case 'spotlight':   slide = YC._parseSpotlight(base, meta, body); break;
     default:
       errors.push(`Slide "${meta.id}" has unknown type "${meta.type}".`);
       return null;
   }
+
+  // ── Cross-cutting metadata extraction ──
+  if (slide) {
+    slide.data.transition = YC._parseTransition(meta, slide.id);
+    slide.data.mosaicHighlight = meta['mosaic-highlight'] ? parseInt(meta['mosaic-highlight'], 10) : null;
+    if (['metric', 'pulse', 'blackout'].includes(slide.type)) {
+      slide.data.ambient = meta['ambient'] === 'off' ? false : true;
+    }
+  }
+
+  return slide;
 };
 
 // ── Title ──────────────────────────────────────────────────────────
@@ -316,5 +373,159 @@ YC._parseBarChart = function(base, body) {
 
   base.data = { title, charts };
   base.stepCount = totalSteps;
+  return base;
+};
+
+// ── v2 Parsers ─────────────────────────────────────────────────────
+
+YC._parseTransition = function(meta, slideId) {
+  const raw = meta['transition'];
+  if (!raw) return 'push';
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'push' || normalized === 'vanish') return normalized;
+  console.warn(`[YarnCast] Slide "${slideId}": unknown transition "${raw}" — using "push". Valid values: push, vanish.`);
+  return 'push';
+};
+
+YC._parseStatement = function(base, meta, body) {
+  const weight = (meta['weight'] || 'heavy').toLowerCase();
+  const mood = meta['mood'] === 'gravity' ? 'gravity' : null;
+  base.data = {
+    text: body.trim(),
+    weight: weight === 'light' ? 'light' : 'heavy',
+    mood: mood,
+    rule: meta['rule'] !== 'false'
+  };
+  base.stepCount = 0;
+  return base;
+};
+
+YC._parseMetric = function(base, meta, body) {
+  const lines = body.split('\n').map(l => l.trim()).filter(Boolean);
+  const validBgs = ['gold', 'blue', 'green', 'orange', 'purple', 'navy'];
+  const bg = meta['background'];
+  base.data = {
+    value:   lines[0] || '',
+    label:   lines[1] || '',
+    context: lines[2] || '',
+    background: (bg && validBgs.includes(bg.toLowerCase())) ? bg.toLowerCase() : null
+  };
+  base.stepCount = 0;
+  return base;
+};
+
+YC._parseTension = function(base, body) {
+  const parseSection = function(sectionText) {
+    const lines = sectionText.split('\n');
+    let heading = '', bodyText = '';
+    for (const line of lines) {
+      const tl = line.trim();
+      if (tl.startsWith('# ')) { heading = tl.slice(2).trim(); continue; }
+      const kv = tl.match(/^body:\s*(.+)$/i);
+      if (kv) { bodyText = kv[1].trim(); }
+    }
+    return { heading, body: bodyText };
+  };
+  const beforeMatch = body.match(/\[before\]([\s\S]*?)(?=\[after\]|$)/i);
+  const afterMatch  = body.match(/\[after\]([\s\S]*?)$/i);
+  base.data = {
+    before: beforeMatch ? parseSection(beforeMatch[1]) : { heading: '', body: '' },
+    after:  afterMatch  ? parseSection(afterMatch[1])  : { heading: '', body: '' }
+  };
+  base.stepCount = 2;
+  return base;
+};
+
+YC._parsePulse = function(base, meta, body) {
+  const lines = body.split('\n');
+  let title = '';
+  const segments = [];
+  let currentSeg = null;
+  let descLines = [];
+  const validViz = ['ring', 'line', 'scale'];
+  const viz = (meta['viz'] || '').toLowerCase();
+
+  if (!validViz.includes(viz)) {
+    console.warn(`[YarnCast] Pulse slide "${base.id}" has invalid viz "${meta['viz']}". Valid: ring, line, scale.`);
+  }
+
+  const flushSeg = () => {
+    if (currentSeg) { currentSeg.description = descLines.join(' ').trim(); descLines = []; }
+  };
+
+  for (const line of lines) {
+    const tl = line.trim();
+    if (tl.startsWith('# ')) { title = tl.slice(2).trim(); continue; }
+    const sm = tl.match(/^-\s+([^|]+)\|\s*([\d,.$%\s\w]+?)(?:\s*\|\s*(--[\w-]+))?\s*$/);
+    if (sm) {
+      flushSeg();
+      const rawValue = sm[2].trim().replace(/[,$%\s]/g, '');
+      currentSeg = {
+        name: sm[1].trim(),
+        value: parseFloat(rawValue) || 0,
+        rawValue: sm[2].trim(),
+        color: sm[3] ? sm[3].trim() : null,
+        description: ''
+      };
+      segments.push(currentSeg);
+      descLines = [];
+      continue;
+    }
+    if (currentSeg && tl.length > 0) { descLines.push(tl); }
+  }
+  flushSeg();
+
+  base.data = { title, viz: validViz.includes(viz) ? viz : 'ring', segments };
+  base.stepCount = segments.length;
+  return base;
+};
+
+YC._parseSequence = function(base, meta, body) {
+  const lines = body.split('\n');
+  let title = '';
+  const items = [];
+  let currentItem = null;
+  let descLines = [];
+
+  for (const line of lines) {
+    const tl = line.trim();
+    if (tl.startsWith('# ')) { title = tl.slice(2).trim(); continue; }
+    const im = tl.match(/^(\d+)\.\s+(.+)$/);
+    if (im) {
+      if (currentItem) { currentItem.description = descLines.join(' ').trim(); }
+      currentItem = { label: im[2].trim(), description: '' };
+      descLines = [];
+      items.push(currentItem);
+      continue;
+    }
+    if (currentItem && tl.length > 0) { descLines.push(tl); }
+  }
+  if (currentItem) currentItem.description = descLines.join(' ').trim();
+
+  base.data = {
+    title,
+    direction: (meta['direction'] || 'horizontal').toLowerCase(),
+    items
+  };
+  base.stepCount = items.length;
+  return base;
+};
+
+YC._parseBlackout = function(base, meta, body) {
+  base.data = { hint: body.trim() };
+  base.stepCount = 0;
+  return base;
+};
+
+YC._parseSpotlight = function(base, meta, body) {
+  base.data = {
+    image:   meta['image']   || '',
+    caption: meta['caption'] || '',
+    category:meta['category']|| ''
+  };
+  if (!base.data.image) {
+    console.warn(`[YarnCast] Spotlight slide "${base.id}" has no image field.`);
+  }
+  base.stepCount = 0;
   return base;
 };

@@ -401,19 +401,49 @@ YC.renderers.barChart = function(slide, step) {
 // ── 7. Branch Choice Screen ────────────────────────────────────────
 
 YC.renderers.branch = function(parentSlide, graph, thumbnailCache, focusedIdx) {
+  const nextIds = parentSlide.next;
+  const visitedSet = YC.engine.visitedBranches || new Set();
+
+  // Count visited branches for this branch point
+  const visitedCount = nextIds.filter(id => visitedSet.has(parentSlide.id + ':' + id)).length;
+  const totalCount = nextIds.length;
+
+  // Adaptive prompt text
+  let promptText;
+  if (visitedCount === 0) {
+    promptText = 'Where should we go first?';
+  } else if (visitedCount === totalCount) {
+    promptText = 'All paths explored.';
+  } else if (visitedCount === totalCount - 1) {
+    promptText = 'One path remains:';
+  } else {
+    promptText = `We have covered ${visitedCount} of ${totalCount}. What is next?`;
+  }
+
   const s = el('div', 'slide slide-branch');
-  s.appendChild(el('div', 'branch-prompt', { text: 'Choose a topic:' }));
+  s.appendChild(el('div', 'branch-prompt', { text: promptText }));
 
   const cardsRow = el('div', 'branch-cards');
-  const nextIds = parentSlide.next;
+
+  // Determine default focus: first unvisited, or first if all visited
+  let defaultFocus = 0;
+  for (let i = 0; i < nextIds.length; i++) {
+    if (!visitedSet.has(parentSlide.id + ':' + nextIds[i])) {
+      defaultFocus = i;
+      break;
+    }
+  }
+  if (focusedIdx !== undefined && focusedIdx !== null) defaultFocus = focusedIdx;
 
   nextIds.forEach((nextId, idx) => {
     const targetSlide = graph.slides.get(nextId);
     const label = (targetSlide?.data?.title) || nextId;
+    const isVisited = visitedSet.has(parentSlide.id + ':' + nextId);
 
     const card = el('div', 'branch-card');
     card.dataset.targetId = nextId;
-    if (idx === focusedIdx) card.classList.add('focused');
+    if (idx === defaultFocus) card.classList.add('focused');
+    if (isVisited) card.classList.add('visited');
 
     const thumbWrap = el('div', 'branch-thumb-wrap');
 
@@ -429,7 +459,7 @@ YC.renderers.branch = function(parentSlide, graph, thumbnailCache, focusedIdx) {
     }
 
     // Visited indicator (checkmark badge)
-    if (YC.engine.visitedBranches && YC.engine.visitedBranches.has(parentSlide.id + ':' + nextId)) {
+    if (isVisited) {
       const badge = el('div', 'branch-visited-badge', { text: '\u2713' });
       thumbWrap.appendChild(badge);
     }
@@ -479,10 +509,372 @@ YC.renderers.render = function(slide, step) {
     case 'hero':         return YC.renderers.hero(slide);
     case 'comparison':   return YC.renderers.comparison(slide);
     case 'bar-chart':    return YC.renderers.barChart(slide, s || 1);
+    case 'statement':    return YC.renderers.statement(slide);
+    case 'metric':       return YC.renderers.metric(slide);
+    case 'tension':      return YC.renderers.tension(slide, s || 1);
+    case 'pulse':        return YC.renderers.pulse(slide, s || 1);
+    case 'sequence':     return YC.renderers.sequence(slide, s || 1);
+    case 'blackout':     return YC.renderers.blackout(slide);
+    case 'spotlight':    return YC.renderers.spotlight(slide);
     default: {
       const err = el('div', 'slide slide-error');
       err.innerHTML = `<h1>Unknown type</h1><p>${slide.type}</p>`;
       return err;
     }
   }
+};
+
+// ── v2 New Renderers ───────────────────────────────────────────────
+
+// ── 8. Statement ───────────────────────────────────────────────────
+
+YC.renderers.statement = function(slide) {
+  const d = slide.data;
+  const s = el('div', 'slide slide-statement');
+  s.dataset.weight = d.weight || 'heavy';
+  if (d.mood) s.dataset.mood = d.mood;
+
+  if (d.text) {
+    const textEl = el('div', 'statement-text', { html: parseInlineBold(d.text) });
+    s.appendChild(textEl);
+  }
+
+  if (d.rule !== false && d.text) {
+    s.appendChild(el('hr', 'statement-rule'));
+  }
+
+  return s;
+};
+
+// ── 9. Metric ──────────────────────────────────────────────────────
+
+YC.renderers.metric = function(slide) {
+  const d = slide.data;
+  const bgMap = {
+    gold:   '--color-accent-1',
+    blue:   '--color-accent-2',
+    green:  '--color-accent-3',
+    orange: '--color-accent-4',
+    purple: '--color-accent-5',
+    navy:   '--color-primary'
+  };
+
+  const s = el('div', 'slide slide-metric');
+  if (d.background && bgMap[d.background]) {
+    s.style.background = `var(${bgMap[d.background]})`;
+    s.classList.add('bg-colored');
+  }
+
+  if (d.label) s.appendChild(el('div', 'metric-label', { text: d.label }));
+  s.appendChild(el('div', 'metric-value', { text: d.value || '' }));
+  if (d.context) s.appendChild(el('div', 'metric-context', { text: d.context }));
+  s.appendChild(el('div', 'metric-ambient'));
+
+  return s;
+};
+
+// ── 10. Tension ────────────────────────────────────────────────────
+
+YC.renderers.tension = function(slide, step) {
+  const d = slide.data;
+  const s = el('div', 'slide slide-tension');
+
+  // Split layout is always in the DOM — animation only toggles opacity/transform
+  const split = el('div', 'tension-split');
+
+  const beforeFinal = el('div', 'tension-before-final');
+  beforeFinal.appendChild(el('div', 't-heading', { text: d.before.heading }));
+  if (d.before.body) beforeFinal.appendChild(el('div', 't-body', { text: d.before.body }));
+
+  const divider = el('div', 'tension-divider');
+
+  const after = el('div', 'tension-after');
+  after.appendChild(el('div', 't-heading', { text: d.after.heading }));
+  if (d.after.body) after.appendChild(el('div', 't-body', { text: d.after.body }));
+
+  split.appendChild(beforeFinal);
+  split.appendChild(divider);
+  split.appendChild(after);
+  s.appendChild(split);
+
+  if (step <= 1) {
+    // Overlay covers the split; split starts invisible for the reveal animation
+    split.style.opacity = '0';
+    beforeFinal.style.opacity = '0';
+    divider.style.opacity = '0';
+    after.style.opacity = '0';
+    after.style.transform = 'translateX(40px)';
+
+    const overlay = el('div', 'tension-before-overlay');
+    overlay.appendChild(el('div', 't-heading', { text: d.before.heading }));
+    if (d.before.body) overlay.appendChild(el('div', 't-body', { text: d.before.body }));
+    s.appendChild(overlay);
+  } else {
+    // Direct render at step 2 (e.g. navigating from tree view)
+    beforeFinal.style.opacity = '0.55';
+    divider.style.opacity = '1';
+    after.style.opacity = '1';
+    after.style.transform = 'translateX(0)';
+  }
+
+  return s;
+};
+
+// ── 11. Pulse ──────────────────────────────────────────────────────
+
+YC.renderers.pulse = function(slide, step) {
+  const d = slide.data;
+  const s = el('div', 'slide slide-pulse');
+
+  if (d.title) {
+    s.appendChild(el('div', 'pulse-title', { text: d.title }));
+  }
+
+  const vizArea = el('div', 'pulse-viz-area');
+  const defaultColors = ['--color-accent-2', '--color-accent-1', '--color-accent-3', '--color-accent-4', '--color-accent-5'];
+  const visibleSegs = d.segments.slice(0, step);
+
+  if (d.viz === 'ring') {
+    vizArea.appendChild(YC.renderers._pulseRing(visibleSegs, defaultColors));
+  } else if (d.viz === 'line') {
+    vizArea.appendChild(YC.renderers._pulseLine(visibleSegs, d.segments, defaultColors));
+  } else {
+    vizArea.appendChild(YC.renderers._pulseScale(visibleSegs, defaultColors));
+  }
+
+  s.appendChild(vizArea);
+
+  // Detail card (last revealed segment)
+  const activeSeg = visibleSegs[visibleSegs.length - 1];
+  if (activeSeg) {
+    const segIdx = visibleSegs.length - 1;
+    const colorVar = activeSeg.color || defaultColors[segIdx % defaultColors.length];
+    const detail = el('div', 'pulse-detail');
+
+    const card = el('div', 'detail-card detail-card-segment');
+    card.style.borderLeftColor = resolveColor(colorVar);
+
+    const badgeRow = el('div', 'detail-badge-row');
+    badgeRow.appendChild(el('div', 'detail-badge', { text: step }));
+    badgeRow.appendChild(el('div', 'detail-name', { text: activeSeg.name }));
+    card.appendChild(badgeRow);
+
+    const valEl = el('div', 'detail-value', { text: activeSeg.rawValue || String(activeSeg.value) });
+    valEl.style.color = resolveColor(colorVar);
+    card.appendChild(valEl);
+
+    if (activeSeg.description) {
+      card.appendChild(el('div', 'detail-desc', { text: activeSeg.description }));
+    }
+
+    detail.appendChild(card);
+    s.appendChild(detail);
+  }
+
+  const dots = YC.renderers.dotIndicator(d.segments.length, step);
+  if (dots) s.appendChild(dots);
+
+  return s;
+};
+
+YC.renderers._pulseRing = function(segs, defaultColors) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const size = 260;
+  const cx = size / 2, cy = size / 2;
+  const outerR = size * 0.42;
+  const innerR = outerR * 0.55;
+  const strokeW = outerR - innerR;
+  const midR = innerR + strokeW / 2;
+
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+  svg.setAttribute('width', size);
+  svg.setAttribute('height', size);
+  svg.style.overflow = 'visible';
+
+  const total = segs.reduce((a, s) => a + s.value, 0) || 1;
+  const gapDeg = 2;
+  let cumAngle = -90;
+
+  segs.forEach((seg, i) => {
+    const colorVar = seg.color || defaultColors[i % defaultColors.length];
+    const span = (seg.value / total) * 360 - (segs.length > 1 ? gapDeg : 0);
+    const startRad = (cumAngle * Math.PI) / 180;
+    const endRad   = ((cumAngle + span) * Math.PI) / 180;
+
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', `var(${colorVar})`);
+    path.setAttribute('stroke-width', strokeW);
+
+    if (span >= 359.5) {
+      // Full circle — use two semicircular arcs
+      const x1 = cx + midR * Math.cos(startRad);
+      const y1 = cy + midR * Math.sin(startRad);
+      const xM = cx + midR * Math.cos(startRad + Math.PI);
+      const yM = cy + midR * Math.sin(startRad + Math.PI);
+      path.setAttribute('d', `M${x1},${y1} A${midR},${midR} 0 1,1 ${xM},${yM} A${midR},${midR} 0 1,1 ${x1},${y1}`);
+    } else {
+      const x1 = cx + midR * Math.cos(startRad);
+      const y1 = cy + midR * Math.sin(startRad);
+      const x2 = cx + midR * Math.cos(endRad);
+      const y2 = cy + midR * Math.sin(endRad);
+      const large = span > 180 ? 1 : 0;
+      path.setAttribute('d', `M${x1},${y1} A${midR},${midR} 0 ${large},1 ${x2},${y2}`);
+    }
+    svg.appendChild(path);
+
+    cumAngle += span + (segs.length > 1 ? gapDeg : 0);
+  });
+
+  return svg;
+};
+
+YC.renderers._pulseLine = function(visSegs, allSegs, defaultColors) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const w = 420, h = 180;
+  const count = allSegs.length;
+  const maxVal = Math.max(...allSegs.map(s => s.value)) * 1.15 || 1;
+  const padX = 24, padY = 16;
+
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.setAttribute('width', w);
+  svg.setAttribute('height', h);
+
+  const xOf = i => padX + (i / Math.max(count - 1, 1)) * (w - 2 * padX);
+  const yOf = v => h - padY - ((v / maxVal) * (h - 2 * padY));
+
+  // Draw line segments
+  for (let i = 1; i < visSegs.length; i++) {
+    const line = document.createElementNS(NS, 'line');
+    const colorVar = visSegs[i].color || defaultColors[i % defaultColors.length];
+    line.setAttribute('x1', xOf(i - 1));
+    line.setAttribute('y1', yOf(visSegs[i - 1].value));
+    line.setAttribute('x2', xOf(i));
+    line.setAttribute('y2', yOf(visSegs[i].value));
+    line.setAttribute('stroke', `var(${colorVar})`);
+    line.setAttribute('stroke-width', 3);
+    svg.appendChild(line);
+  }
+
+  // Draw dots
+  visSegs.forEach((seg, i) => {
+    const colorVar = seg.color || defaultColors[i % defaultColors.length];
+    const isActive = i === visSegs.length - 1;
+    const circle = document.createElementNS(NS, 'circle');
+    circle.setAttribute('cx', xOf(i));
+    circle.setAttribute('cy', yOf(seg.value));
+    circle.setAttribute('r', 6);
+    circle.setAttribute('fill', `var(${colorVar})`);
+    circle.setAttribute('opacity', isActive ? 1 : 0.5);
+    svg.appendChild(circle);
+  });
+
+  return svg;
+};
+
+YC.renderers._pulseScale = function(segs, defaultColors) {
+  const wrap = el('div', 'pulse-scale-wrap');
+  const total = segs.reduce((a, s) => a + s.value, 0) || 1;
+
+  segs.forEach((seg, i) => {
+    const colorVar = seg.color || defaultColors[i % defaultColors.length];
+    const pct = (seg.value / total) * 100;
+    const item = el('div', 'pulse-scale-item');
+    const bar = el('div', 'pulse-scale-bar');
+    bar.style.width = Math.max(pct * 1.5, 20) + 'px';
+    bar.style.height = '80px';
+    bar.style.background = resolveColor(colorVar);
+    item.appendChild(bar);
+    item.appendChild(el('div', 'pulse-scale-label', { text: seg.name }));
+    wrap.appendChild(item);
+  });
+
+  return wrap;
+};
+
+// ── 12. Sequence ───────────────────────────────────────────────────
+
+YC.renderers.sequence = function(slide, step) {
+  const d = slide.data;
+  const s = el('div', 'slide slide-sequence');
+
+  if (d.title) {
+    s.appendChild(el('div', 'slide-heading', { text: d.title }));
+    s.appendChild(hRule());
+  }
+
+  const row = el('div', 'items-row');
+  const visItems = d.items.slice(0, step);
+
+  visItems.forEach((item, idx) => {
+    const isActive = idx === step - 1;
+
+    // Connector line (before node, except first)
+    if (idx > 0) {
+      const conn = el('div', 'seq-connector');
+      row.appendChild(conn);
+    }
+
+    const wrap = el('div', 'seq-node-wrap');
+    const node = el('div', 'seq-node ' + (isActive ? 'active' : 'previous'));
+    node.textContent = idx + 1;
+    wrap.appendChild(node);
+    wrap.appendChild(el('div', 'seq-node-label', { text: item.label }));
+    row.appendChild(wrap);
+  });
+
+  s.appendChild(row);
+  s.appendChild(hRule('margin-top:auto;'));
+
+  const desc = el('div', 'desc-area');
+  const active = d.items[step - 1];
+  desc.textContent = active ? active.description : '';
+  s.appendChild(desc);
+
+  const dots = YC.renderers.dotIndicator(d.items.length, step);
+  if (dots) s.appendChild(dots);
+
+  return s;
+};
+
+// ── 13. Blackout ───────────────────────────────────────────────────
+
+YC.renderers.blackout = function(slide) {
+  const s = el('div', 'slide slide-blackout');
+  s.appendChild(el('hr', 'blackout-hint'));
+  return s;
+};
+
+// ── 14. Spotlight ──────────────────────────────────────────────────
+
+YC.renderers.spotlight = function(slide) {
+  const d = slide.data;
+  const s = el('div', 'slide slide-spotlight');
+
+  if (d.category) {
+    const leftZone = el('div', 'spotlight-left');
+    leftZone.appendChild(el('div', 'spotlight-category', { text: d.category }));
+    leftZone.appendChild(el('hr', 'spotlight-accent-rule'));
+    s.appendChild(leftZone);
+  }
+
+  const imgWrap = el('div', 'spotlight-image-wrap');
+  if (d.image) {
+    const img = el('img', null, { src: './images/' + d.image, alt: d.caption || '' });
+    img.onerror = function() {
+      this.replaceWith(el('div', 'spotlight-image-error', { text: '?' }));
+    };
+    imgWrap.appendChild(img);
+  } else {
+    imgWrap.appendChild(el('div', 'spotlight-image-error', { text: '?' }));
+  }
+  s.appendChild(imgWrap);
+
+  if (d.caption) {
+    s.appendChild(el('div', 'spotlight-caption', { text: d.caption }));
+  }
+
+  return s;
 };

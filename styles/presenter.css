@@ -1,0 +1,131 @@
+/* YarnCast — Presenter View styles */
+
+body.presenter-mode {
+  background: #0a0e1a;
+  color: #ffffff;
+  font-family: var(--font-family, 'Inter', system-ui, sans-serif);
+  overflow: hidden;
+  width: 100vw;
+  height: 100vh;
+}
+
+.presenter-layout {
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+  gap: 0;
+}
+
+/* ── Left: current slide preview ─────────────────────────────────── */
+.presenter-slide-panel {
+  flex: 0 0 55%;
+  background: #111827;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+  border-right: 1px solid rgba(255,255,255,0.08);
+}
+
+.pres-slide-inner {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 100%;
+  position: relative;
+  font-size: calc(55vw / 80);
+  overflow: hidden;
+  border-radius: 4px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+}
+
+/* ── Right panel ─────────────────────────────────────────────────── */
+.presenter-right {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Neighborhood ────────────────────────────────────────────────── */
+.presenter-neighbor {
+  flex: 0 0 60%;
+  padding: 1.5rem;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.pres-section-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.4);
+  margin-bottom: 0.5rem;
+}
+
+.pres-neighbor-card {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.pres-neighbor-card:hover {
+  background: rgba(255,255,255,0.1);
+  border-color: rgba(200,164,74,0.4);
+}
+
+.pres-type-badge {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: rgba(200,164,74,0.2);
+  color: #c8a44a;
+  padding: 0.2em 0.5em;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.pres-neighbor-label {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: rgba(255,255,255,0.8);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Time panel ──────────────────────────────────────────────────── */
+.presenter-time {
+  flex: 1;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.pres-time-value {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.pres-pace {
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}

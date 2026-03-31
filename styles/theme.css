@@ -11,19 +11,24 @@
   --color-accent-5:   #9b59b6;   /* Purple */
 
   --color-bg:         #ffffff;   /* Default slide background */
+  --color-bg-warm:    #f7f5f2;   /* Warm gray — tension before state */
   --color-text:       #222222;   /* Default body text */
   --color-text-muted: #777777;   /* Muted / secondary text */
+  --color-text-heading: #1a1a2e; /* Charcoal — for headings, titles, labels */
   --color-rule:       #dddddd;   /* Default horizontal rule */
 
   /* ── Typography ──────────────────────────────── */
   --font-family:      'Inter', 'Segoe UI', system-ui, sans-serif;
   --font-family-mono: 'Fira Code', 'Consolas', monospace;
 
-  --font-size-title:    2.5rem;
+  --font-size-display-xl: 6rem;      /* metric numbers — new in v2 */
+  --font-size-display:    3.5rem;    /* statement text, major headings — new in v2 */
+  --font-size-title:    2.25rem;     /* section labels (was 2.5rem) */
   --font-size-subtitle: 1.5rem;
   --font-size-body:     1.125rem;
-  --font-size-small:    0.875rem;
-  --font-size-label:    0.75rem;
+  --font-size-small:    0.875rem;    /* kept for backward compat */
+  --font-size-caption:  0.8125rem;  /* new in v2 */
+  --font-size-label:    0.6875rem;  /* new in v2 — smallest text */
 
   /* ── Spacing ─────────────────────────────────── */
   --slide-padding:      48px;
