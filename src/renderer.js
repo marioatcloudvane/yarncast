@@ -510,8 +510,12 @@ YC.renderers.render = function(slide, step) {
     case 'tension':      return YC.renderers.tension(slide, s || 1);
     case 'pulse':        return YC.renderers.pulse(slide, s || 1);
     case 'sequence':     return YC.renderers.sequence(slide, s || 1);
-    case 'blackout':     return YC.renderers.blackout(slide);
-    case 'spotlight':    return YC.renderers.spotlight(slide);
+    case 'blackout':      return YC.renderers.blackout(slide);
+    case 'spotlight':     return YC.renderers.spotlight(slide);
+    case 'mosaic-reveal': return YC.renderers.mosaicReveal(slide, s || 1);
+    case 'layers':        return YC.renderers.layers(slide, s || 1);
+    case 'timeline':      return YC.renderers.timeline(slide, s || 1);
+    case 'annotate':      return YC.renderers.annotate(slide, s || 1);
     default: {
       const err = el('div', 'slide slide-error');
       err.innerHTML = `<h1>Unknown type</h1><p>${slide.type}</p>`;
@@ -877,6 +881,404 @@ YC.renderers.spotlight = function(slide) {
   if (d.caption) {
     s.appendChild(el('div', 'spotlight-caption', { text: d.caption }));
   }
+
+  return s;
+};
+
+// ── v3 New Renderers ───────────────────────────────────────────────
+
+// ── 15. Mosaic Reveal ──────────────────────────────────────────────
+
+YC.renderers.mosaicReveal = function(slide, step) {
+  const { heading, items } = slide.data;
+  const s = el('div', 'slide slide-mosaic-reveal');
+
+  const headingEl = el('div', 'mosaic-heading');
+  headingEl.dataset.hasHeading = heading ? 'true' : 'false';
+  headingEl.textContent = heading;
+  s.appendChild(headingEl);
+
+  if (items.length <= 1) {
+    s.appendChild(el('div', 'mosaic-empty', { text: 'No cards defined. Add items to the mosaic-reveal slide.' }));
+    return s;
+  }
+
+  const count = items.length;
+  let cols, rows;
+  if (count === 2)             { cols = 1; rows = 2; }
+  else if (count <= 4)         { cols = 2; rows = 2; }
+  else if (count <= 6)         { cols = 2; rows = 3; }
+  else if (count <= 8)         { cols = 2; rows = 4; }
+  else                         { cols = 2; rows = Math.ceil(count / 2); }
+
+  const grid = el('div', 'mosaic-grid');
+  grid.style.gridTemplateColumns = `repeat(${cols}, 10rem)`;
+  grid.style.gridTemplateRows = `repeat(${rows}, 8rem)`;
+
+  items.forEach((item, idx) => {
+    const revealed = idx <= step - 1;
+    const card = el('div', 'mosaic-card');
+    card.dataset.idx = idx;
+    card.dataset.state = revealed ? 'revealed' : 'hidden';
+
+    const back = el('div', 'mosaic-card-back');
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'mosaic-diamond');
+    svg.setAttribute('viewBox', '0 0 40 40');
+    svg.setAttribute('width', '40');
+    svg.setAttribute('height', '40');
+    const rect = document.createElementNS(NS, 'rect');
+    rect.setAttribute('x', '10'); rect.setAttribute('y', '10');
+    rect.setAttribute('width', '20'); rect.setAttribute('height', '20');
+    rect.setAttribute('transform', 'rotate(45 20 20)');
+    rect.setAttribute('fill', 'none');
+    rect.setAttribute('stroke', 'var(--color-accent-1)');
+    rect.setAttribute('stroke-width', '1.5');
+    rect.setAttribute('opacity', '0.15');
+    svg.appendChild(rect);
+    back.appendChild(svg);
+    card.appendChild(back);
+
+    const face = el('div', 'mosaic-card-face');
+    if (item.icon) {
+      const img = el('img', 'mosaic-card-icon', { src: './icons/' + item.icon, alt: item.title });
+      img.onerror = function() {
+        this.style.display = 'none';
+        console.warn(`[YarnCast] Icon not found: ./icons/${item.icon}`);
+      };
+      face.appendChild(img);
+    }
+    face.appendChild(el('div', 'mosaic-card-title', { text: item.title }));
+    card.appendChild(face);
+    grid.appendChild(card);
+  });
+
+  s.appendChild(grid);
+
+  const dots = YC.renderers.dotIndicator(items.length, step);
+  if (dots) s.appendChild(dots);
+
+  return s;
+};
+
+// ── 16. Layers ─────────────────────────────────────────────────────
+
+YC.renderers.layers = function(slide, step) {
+  const { heading, shape, items } = slide.data;
+  const s = el('div', 'slide slide-layers');
+
+  const headingEl = el('div', 'layers-heading');
+  headingEl.dataset.hasHeading = heading ? 'true' : 'false';
+  headingEl.textContent = heading;
+  s.appendChild(headingEl);
+
+  if (items.length === 0) {
+    s.appendChild(el('div', 'layers-empty', { text: 'No layers defined. Add items to the layers slide.' }));
+    return s;
+  }
+
+  const stack = el('div', 'layers-stack');
+  const visibleCount = Math.min(step, items.length);
+
+  for (let i = 0; i < visibleCount; i++) {
+    const item = items[i];
+    const isActive = i === visibleCount - 1;
+    const band = YC.renderers._layersBand(item, i, isActive, shape);
+    stack.appendChild(band);
+  }
+
+  s.appendChild(stack);
+
+  const dots = YC.renderers.dotIndicator(items.length, step);
+  if (dots) s.appendChild(dots);
+
+  return s;
+};
+
+YC.renderers._layersBand = function(item, i, isActive, shape) {
+  const band = el('div', 'layers-band');
+  band.dataset.idx = i;
+  band.dataset.active = isActive ? 'true' : 'false';
+
+  // Color
+  let bg;
+  if (i === 0)      bg = 'color-mix(in srgb, var(--color-primary) 90%, black)';
+  else if (i === 1) bg = 'var(--color-primary)';
+  else              bg = `color-mix(in srgb, var(--color-primary) ${100 - i * 20}%, white)`;
+  band.style.background = bg;
+
+  // Width for pyramid
+  if (shape === 'pyramid') {
+    const widthPct = Math.max(4, 100 - i * 16);
+    band.style.width = widthPct + '%';
+  }
+
+  // Text colors
+  const isDark = i <= 1;
+  const labelColor = isDark ? '#ffffff' : 'var(--color-text-heading)';
+  const descColor  = isDark ? 'rgba(255,255,255,0.7)' : 'var(--color-text-muted)';
+
+  const labelEl = el('div', 'layers-band-label', { text: item.label });
+  labelEl.style.color = labelColor;
+  band.appendChild(labelEl);
+
+  if (item.description) {
+    const descEl = el('div', 'layers-band-desc', { text: item.description });
+    descEl.style.color = descColor;
+    band.appendChild(descEl);
+  }
+
+  return band;
+};
+
+// ── 17. Timeline ───────────────────────────────────────────────────
+
+function _bezierPoint(t, p0, p1, p2, p3) {
+  const u = 1 - t;
+  return {
+    x: u*u*u*p0.x + 3*u*u*t*p1.x + 3*u*t*t*p2.x + t*t*t*p3.x,
+    y: u*u*u*p0.y + 3*u*u*t*p1.y + 3*u*t*t*p2.y + t*t*t*p3.y
+  };
+}
+
+function _bezierTangent(t, p0, p1, p2, p3) {
+  const u = 1 - t;
+  return {
+    x: 3*u*u*(p1.x-p0.x) + 6*u*t*(p2.x-p1.x) + 3*t*t*(p3.x-p2.x),
+    y: 3*u*u*(p1.y-p0.y) + 6*u*t*(p2.y-p1.y) + 3*t*t*(p3.y-p2.y)
+  };
+}
+
+YC.renderers._bezierArcLength = function _bezierArcLength(t, p0, p1, p2, p3, segments) {
+  segments = segments || 50;
+  let length = 0;
+  let prev = _bezierPoint(0, p0, p1, p2, p3);
+  const steps = Math.ceil(segments * t);
+  for (let i = 1; i <= steps; i++) {
+    const ti = i / segments;
+    const curr = _bezierPoint(ti, p0, p1, p2, p3);
+    length += Math.sqrt((curr.x - prev.x)**2 + (curr.y - prev.y)**2);
+    prev = curr;
+  }
+  return length;
+}
+
+YC.renderers.timeline = function(slide, step) {
+  const { heading, items } = slide.data;
+  const s = el('div', 'slide slide-timeline');
+
+  const headingEl = el('div', 'timeline-heading');
+  headingEl.dataset.hasHeading = heading ? 'true' : 'false';
+  headingEl.textContent = heading;
+  s.appendChild(headingEl);
+
+  if (items.length === 0) {
+    s.appendChild(el('div', 'timeline-empty', { text: 'No events defined. Add items to the timeline slide.' }));
+    return s;
+  }
+
+  const canvas = el('div', 'timeline-canvas');
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'timeline-svg');
+  svg.setAttribute('viewBox', '0 0 1000 1000');
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+
+  const P0 = {x:80,y:880}, C1 = {x:250,y:650}, C2 = {x:750,y:350}, P3 = {x:920,y:120};
+  const pathD = 'M 80 880 C 250 650 750 350 920 120';
+
+  const totalLen = YC.renderers._bezierArcLength(1, P0, C1, C2, P3);
+
+  // Background path
+  const pathBg = document.createElementNS(NS, 'path');
+  pathBg.setAttribute('class', 'timeline-path-bg');
+  pathBg.setAttribute('d', pathD);
+  pathBg.setAttribute('fill', 'none');
+  pathBg.setAttribute('stroke', 'var(--color-accent-1)');
+  pathBg.setAttribute('stroke-width', '3');
+  pathBg.setAttribute('opacity', '0.15');
+  pathBg.setAttribute('stroke-dasharray', totalLen);
+  pathBg.setAttribute('stroke-dashoffset', totalLen);
+  svg.appendChild(pathBg);
+
+  // Drawn path up to current event
+  const currentItem = items[step - 1];
+  const lenToEvent = currentItem ? YC.renderers._bezierArcLength(currentItem.t, P0, C1, C2, P3) : 0;
+  const drawnOffset = totalLen - lenToEvent;
+
+  const pathDrawn = document.createElementNS(NS, 'path');
+  pathDrawn.setAttribute('class', 'timeline-path-drawn');
+  pathDrawn.setAttribute('d', pathD);
+  pathDrawn.setAttribute('fill', 'none');
+  pathDrawn.setAttribute('stroke', 'var(--color-accent-1)');
+  pathDrawn.setAttribute('stroke-width', '3');
+  pathDrawn.setAttribute('opacity', '0.3');
+  pathDrawn.setAttribute('stroke-dasharray', totalLen);
+  pathDrawn.setAttribute('stroke-dashoffset', drawnOffset);
+  svg.appendChild(pathDrawn);
+
+  // Render revealed events (uses _timelineEventGroup defined below)
+  for (let i = 0; i < step && i < items.length; i++) {
+    svg.appendChild(YC.renderers._timelineEventGroup(items[i], i, P0, C1, C2, P3, i === step - 1));
+  }
+
+  canvas.appendChild(svg);
+  s.appendChild(canvas);
+
+  const dots = YC.renderers.dotIndicator(items.length, step);
+  if (dots) s.appendChild(dots);
+
+  return s;
+};
+
+YC.renderers._timelineEventGroup = function(item, idx, P0, C1, C2, P3, isActive) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const armLen = 80;
+  const pt = _bezierPoint(item.t, P0, C1, C2, P3);
+  const tang = _bezierTangent(item.t, P0, C1, C2, P3);
+  const len = Math.sqrt(tang.x * tang.x + tang.y * tang.y);
+  const nx = len > 0 ? -tang.y / len : 0;
+  const ny = len > 0 ?  tang.x / len : 1;
+  const isLeft = idx % 2 === 0;
+  const armEndX = isLeft ? pt.x + nx * armLen : pt.x - nx * armLen;
+  const armEndY = isLeft ? pt.y + ny * armLen : pt.y - ny * armLen;
+  const anchor  = isLeft ? 'end' : 'start';
+
+  const g = document.createElementNS(NS, 'g');
+  g.setAttribute('class', 'timeline-event');
+  g.setAttribute('data-idx', idx);
+
+  const circle = document.createElementNS(NS, 'circle');
+  circle.setAttribute('class', 'timeline-node ' + (isActive ? 'active' : 'previous'));
+  circle.setAttribute('cx', pt.x);
+  circle.setAttribute('cy', pt.y);
+  circle.setAttribute('r', isActive ? '16' : '12');
+  circle.setAttribute('fill', 'var(--color-accent-1)');
+  circle.setAttribute('opacity', isActive ? '1.0' : '0.7');
+  g.appendChild(circle);
+
+  const arm = document.createElementNS(NS, 'line');
+  arm.setAttribute('class', 'timeline-arm');
+  arm.setAttribute('x1', pt.x); arm.setAttribute('y1', pt.y);
+  arm.setAttribute('x2', armEndX); arm.setAttribute('y2', armEndY);
+  arm.setAttribute('stroke', 'var(--color-accent-1)');
+  arm.setAttribute('stroke-width', '1.5');
+  arm.setAttribute('opacity', '0.4');
+  g.appendChild(arm);
+
+  const labelG = document.createElementNS(NS, 'g');
+  labelG.setAttribute('class', 'timeline-label-group');
+  labelG.setAttribute('transform', `translate(${armEndX},${armEndY})`);
+  labelG.setAttribute('opacity', '1');
+
+  const dateText = document.createElementNS(NS, 'text');
+  dateText.setAttribute('class', 'timeline-date');
+  dateText.setAttribute('text-anchor', anchor);
+  dateText.setAttribute('dy', '-12');
+  dateText.setAttribute('font-size', '28');
+  dateText.setAttribute('font-weight', '700');
+  dateText.setAttribute('fill', 'var(--color-text-heading)');
+  dateText.textContent = item.date;
+  labelG.appendChild(dateText);
+
+  const labelText = document.createElementNS(NS, 'text');
+  labelText.setAttribute('class', 'timeline-label-text');
+  labelText.setAttribute('text-anchor', anchor);
+  labelText.setAttribute('dy', '14');
+  labelText.setAttribute('font-size', '24');
+  labelText.setAttribute('font-weight', '600');
+  labelText.setAttribute('fill', 'var(--color-text-heading)');
+  labelText.textContent = item.label;
+  labelG.appendChild(labelText);
+
+  if (item.description) {
+    const descText = document.createElementNS(NS, 'text');
+    descText.setAttribute('class', 'timeline-desc');
+    descText.setAttribute('text-anchor', anchor);
+    descText.setAttribute('dy', '40');
+    descText.setAttribute('font-size', '20');
+    descText.setAttribute('font-weight', '400');
+    descText.setAttribute('fill', 'var(--color-text-muted)');
+    descText.textContent = item.description;
+    labelG.appendChild(descText);
+  }
+
+  g.appendChild(labelG);
+  return g;
+};
+
+// ── 18. Annotate ───────────────────────────────────────────────────
+
+YC.renderers.annotate = function(slide, step) {
+  const { image, items } = slide.data;
+  const s = el('div', 'slide slide-annotate');
+
+  const imageWrap = el('div', 'annotate-image-wrap');
+  if (image) {
+    const img = el('img', 'annotate-image', { src: './images/' + image, alt: '' });
+    img.onerror = function() {
+      this.replaceWith(el('div', 'annotate-image-error', { text: `Image not found: ${image}. Check the images/ folder.` }));
+    };
+    imageWrap.appendChild(img);
+  } else {
+    imageWrap.appendChild(el('div', 'annotate-image-error', { text: 'No image specified. Add an image field to the annotate slide.' }));
+  }
+  s.appendChild(imageWrap);
+
+  const layer = el('div', 'annotate-layer');
+  const armLen = 6;
+
+  for (let i = 0; i < step && i < items.length; i++) {
+    const item = items[i];
+    const isActive = i === step - 1;
+    const { x, y } = item;
+
+    let pillX, pillY;
+    if (x < 50 && y < 50)       { pillX = x + armLen; pillY = y + armLen; }
+    else if (x >= 50 && y < 50) { pillX = x - armLen; pillY = y + armLen; }
+    else if (x < 50 && y >= 50) { pillX = x + armLen; pillY = y - armLen; }
+    else                         { pillX = x - armLen; pillY = y - armLen; }
+
+    const group = el('div', 'annotate-marker-group');
+    group.dataset.idx = i;
+    group.dataset.dimmed = isActive ? 'false' : 'true';
+
+    const marker = el('div', 'annotate-marker');
+    marker.style.left = x + '%';
+    marker.style.top  = y + '%';
+    marker.appendChild(el('span', 'annotate-marker-num', { text: String(i + 1) }));
+    group.appendChild(marker);
+
+    const NS = 'http://www.w3.org/2000/svg';
+    const connSvg = document.createElementNS(NS, 'svg');
+    connSvg.setAttribute('class', 'annotate-connector');
+    connSvg.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:visible;width:100%;height:100%;';
+    const line = document.createElementNS(NS, 'line');
+    line.setAttribute('x1', x + '%'); line.setAttribute('y1', y + '%');
+    line.setAttribute('x2', pillX + '%'); line.setAttribute('y2', pillY + '%');
+    line.setAttribute('stroke', 'var(--color-accent-1)');
+    line.setAttribute('stroke-width', '1.5');
+    line.setAttribute('opacity', '0.6');
+    connSvg.appendChild(line);
+    group.appendChild(connSvg);
+
+    const pill = el('div', 'annotate-pill');
+    pill.style.left = pillX + '%';
+    pill.style.top  = pillY + '%';
+    pill.appendChild(el('div', 'annotate-pill-label', { text: item.label }));
+    if (item.description) {
+      pill.appendChild(el('div', 'annotate-pill-desc', { text: item.description }));
+    }
+    group.appendChild(pill);
+
+    layer.appendChild(group);
+  }
+
+  s.appendChild(layer);
+
+  const dots = YC.renderers.dotIndicator(items.length, step);
+  if (dots) s.appendChild(dots);
 
   return s;
 };

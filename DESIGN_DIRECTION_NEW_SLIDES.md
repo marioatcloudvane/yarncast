@@ -68,50 +68,7 @@ The existing Mosaic Overlay (`M` key) is a **navigation tool** that shows all to
 
 ---
 
-## 2. Quote (`quote`)
-
-### Speaker Moment
-
-"I want to invoke someone else's authority. A customer said something powerful. An industry analyst wrote a sentence that validates our strategy. A team member captured the insight perfectly. I need their words on screen, attributed, so the audience understands this is not me talking -- this is evidence."
-
-### Why It Does Not Already Exist
-
-The `hero` type has a quote variant (the `"` mark with `hero-quote-text`), but it comes packaged inside a hero panel layout -- a colored sidebar, a category label, a full content area. That is too much furniture for a quote. A quote needs to stand alone, like a `statement` slide but in someone else's voice. The quote IS the slide. The attribution is a whisper beneath it.
-
-The `statement` type cannot serve this purpose because statements are the speaker's own declarations -- bold, uppercase, authoritative. A quote needs to feel borrowed: lighter weight, with quotation marks, and an attribution line. Using `statement` for quotes would blur a critical semantic distinction.
-
-### Visual Description
-
-**Layout:** The quote text is centered vertically and horizontally, set in 2.25rem (title scale), weight 500 (medium -- noticeably lighter than statement's 900), with sentence case and generous line-height (1.45). The text is preceded by an oversized opening quotation mark rendered as a decorative element -- 5rem tall, in the accent color at 25% opacity, positioned above and left of the first line of text. The closing quote mark is omitted (it is visually redundant and adds clutter).
-
-**Attribution:** Below the quote, separated by 2rem of space, a single line: "-- [Name], [Role/Title]" in caption size, muted color, weight 400. If no role is provided, just the name. If no attribution at all, the decorative quote mark is still present (it signals "these are not my words").
-
-**Padding:** Extremely generous -- 15% on all sides, matching `statement` slides. The quote floats in white space. The speaker's voice fills the rest.
-
-**No step reveal.** This is a single-state slide. The quote appears in full when the slide arrives. Revealing a quote word-by-word would be theatrical in the wrong way -- it would make the audience read along instead of absorbing the whole thought.
-
-### Content Format
-
-```
-type: quote
-text: The best way to predict the future is to invent it.
-attribution: Alan Kay
-role: Computer scientist
-```
-
-### Animation
-
-**Entrance:** The quote text and attribution fade in together with the standard push transition. No special entrance animation. The content is confident enough to simply appear.
-
-**Optional:** If the incoming transition is `vanish`, the quote benefits enormously from it -- the previous slide's density dissolves, and the sparse quote arrives in the silence. This is not coded into the quote type; it is a slide-sequencing choice the speaker makes.
-
-### Why It Is Different
-
-`statement` = the speaker's voice, bold and declarative. `quote` = someone else's voice, measured and attributed. `hero` with quote variant = a quote embedded in a larger layout with sidebar and category. `quote` = the quote alone, nothing else. Three different tools for three different rhetorical needs.
-
----
-
-## 3. Layers (`layers`)
+## 2. Layers (`layers`)
 
 ### Speaker Moment
 
@@ -156,35 +113,38 @@ shape: pyramid
 
 ---
 
-## 4. Timeline (`timeline`)
+## 3. Timeline (`timeline`) — The Ascending Path
 
 ### Speaker Moment
 
-"I need to show events across time -- a project history, a product roadmap, a series of milestones. The audience needs to see when things happened relative to each other, and I want to narrate through the timeline, stopping at each event to explain its significance."
+"I need to show events across time -- a project history, a product roadmap, a series of milestones. The audience needs to feel the journey, not just see a list. Progress is not horizontal and flat; it climbs. Each milestone is a waypoint on a path that winds upward."
 
 ### Why It Does Not Already Exist
 
-`sequence` is close but wrong. Sequence shows a chain of causally linked nodes -- "this causes this." Timeline shows events positioned in time -- "this happened, then months later, this happened." The difference: sequence nodes are evenly spaced (equal visual weight, equal causal importance). Timeline events may have uneven spacing (six months between the first two events, then three weeks between the next two). Sequence has no concept of time; timeline does.
-
-Currently, a speaker would use `sequence` for a timeline and lose the temporal spacing information, or use a `pulse` line chart and lose the ability to attach labels and descriptions to specific moments.
+`sequence` is close but wrong. Sequence shows a chain of causally linked nodes -- "this causes this." Timeline shows a journey through time -- "we climbed from here to here." A horizontal line reads as flat progress. A path that curves and ascends reads as effort, growth, achievement. The visual grammar carries the meaning the speaker intends.
 
 ### Visual Description
 
-**Layout:** A single horizontal line spans the width of the content area, positioned at vertical center. The line is thin (1px), accent-colored at low opacity. Events are positioned along this line at proportional positions reflecting their temporal spacing. Each event is a vertical mark (a small circle on the line, 1rem diameter) with a label above or below (alternating to prevent overlap).
+**Layout:** An SVG path runs from the bottom-left of the content area to the top-right, rising with natural S-curve undulations -- like a mountain trail viewed from the side. The path is a smooth Bézier curve, not a straight diagonal. It ascends across the full slide height. The slide background is clean (white or warm-grey); the path is drawn in accent color at 30% opacity as a thin line (2px). Event nodes are placed along this path at proportional positions based on their dates (or evenly if no dates are given).
 
-**Step reveal:** Each advance adds the next event chronologically. The circle appears at the correct position on the line with a scale-from-zero animation (200ms). A thin vertical connector line draws downward (or upward) from the circle (150ms, delayed 100ms). The label and optional description text fades in at the end of the connector (200ms, delayed 200ms). Total sequence: 400ms.
+**Each event node:** A circle (1rem diameter) on the path, filled with the accent color. A label arm extends perpendicular to the path direction at that point -- alternating left and right to avoid overlap. Each arm is a thin line (1px) ending in the event label (weight 700, caption size) and an optional one-line description below it (muted, weight 400, smaller).
 
-The timeline line itself is fully drawn from the start -- it is the stage on which events appear. Only the events themselves are progressive.
+**The path itself is drawn progressively.** At step 0 (slide first appears), the path is invisible. As each event is revealed, the path draws from the previous event node to the next -- the line grows, tracing the route before the node appears. This creates the sensation of travelling the path, not just annotating a pre-existing line.
 
-**Date labels:** Small, muted text directly below (or above) each circle: "Jan 2024", "Q3 2025", "Mar 2026". These appear with the event, not beforehand.
+**Step reveal sequence per advance (total 550ms):**
+1. The path draws from the previous node to the new node position (250ms, ease-in-out, using SVG stroke-dashoffset animation)
+2. The node circle scales in at the path endpoint (150ms, ease-out, delayed 200ms)
+3. The label arm and text fade in (200ms, delayed 350ms)
 
-**Active/inactive:** The current event's circle is filled with the accent color. Previous events' circles are hollow with an accent-colored border. This communicates "we are here now, and we have been through all of this."
+**Active/inactive state:** The current node is filled (accent color, 1rem). Previous nodes are solid but smaller (0.75rem, accent at 70% opacity). The path segment up to the current node is at full opacity; the path beyond is invisible (not yet drawn).
 
-### Temporal Spacing
+**Final state:** The full ascending path is drawn, all nodes visible, most recent at full size, older nodes slightly smaller. The slide reads as a complete journey from origin to destination.
 
-This is the critical design decision. Events are NOT evenly spaced. Their horizontal position is calculated proportionally based on their dates. If the first event is January 2024 and the last is December 2025, an event in July 2024 sits at roughly 25% of the line. This means some events may cluster (busy period) and others may be spread far apart (quiet period). Both of these spatial relationships carry information the speaker wants the audience to absorb without explanation.
+### The Ascending Metaphor
 
-If the speaker does not provide dates, events are evenly spaced and the timeline degrades gracefully to something resembling a sequence -- but with the vertical connector + label layout instead of the sequence's node-chain layout.
+The path goes upward because time and progress go upward. The bottom of the slide is the past; the top is the destination. The S-curve undulations communicate that the journey had turns, setbacks, and moments of acceleration -- it was not a straight line. The speaker does not need to say "it was a difficult road." The path communicates it visually.
+
+The path is drawn with two to three natural inflection points regardless of event count. The event nodes are placed along this path at their proportional temporal positions -- early events cluster near the bottom-left; late events appear near the top-right. A long quiet period shows as a long stretch of path with no node; a flurry of activity shows as nodes clustered close together on a short segment.
 
 ### Content Format
 
@@ -200,70 +160,19 @@ type: timeline
 5. 2025-09 | IPO | Nasdaq opening bell.
 ```
 
-### Why It Is Different
+### Path Generation (Technical Guidance)
 
-`sequence` = causal chain, evenly spaced, horizontal nodes. `timeline` = temporal positioning, proportionally spaced, vertical connectors with labels. The visual grammar is fundamentally different because the semantic content is different. A sequence says "A leads to B." A timeline says "A happened, and much later, B happened." Causality vs. chronology.
+The ascending S-curve path is defined by a cubic Bézier with anchor points at fixed positions relative to the slide canvas (e.g. start: 8% x, 88% y; end: 92% x, 12% y; control points at roughly 25% x/65% y and 75% x/35% y). This produces a consistent, balanced S-curve regardless of event count. Event nodes are placed by computing the parametric t value along the Bézier that corresponds to each event's temporal position, then sampling the curve coordinates at that t.
 
----
-
-## 5. Focus List (`focus-list`)
-
-### Speaker Moment
-
-"I have a list of 4-7 items, and I want to talk about each one in depth. Unlike numbered, where all items are visible as a growing row, I want ONE item to dominate the screen at a time -- the current focus. The others should be visible but receded, as a table-of-contents sidebar, so the audience always knows where we are in the list without the other items competing for attention."
-
-### Why It Does Not Already Exist
-
-`numbered` and `icon-bullets` show all revealed items with equal visual weight in a horizontal row, with a small description area below. This works for 3-5 items with short descriptions. It fails when the speaker needs to dedicate significant screen real estate to the current item's content -- a paragraph of explanation, a sub-metric, a key phrase. The description area in `numbered` is a single line of centered text at the bottom of the slide. It is a footnote, not a content area.
-
-`hero` can show one thing prominently, but it has no concept of "item 3 of 6" -- there is no list context, no sense of progression.
-
-What speakers actually need: the depth of `hero` with the progression awareness of `numbered`.
-
-### Visual Description
-
-**Layout:** The slide is divided roughly 25/75. The left 25% is a vertical list of all item labels, rendered in small text (caption size), stacked vertically with comfortable spacing. The current item's label is highlighted -- full opacity, accent-colored left border (3px), slightly larger text (small size). Non-current items are muted (50% opacity, no border). Items above the current one have a subtle checkmark or filled dot. Items below are plain.
-
-The right 75% is the **detail area** for the current item. It contains: the item's title in title size (2.25rem), weight 800. Below it, a thin accent rule. Below that, the item's body text in body size, with room for 2-4 lines. Optionally, a sub-metric or callout rendered as a large number (display size) in accent color, positioned in the upper-right of the detail area.
-
-**Step reveal:** Each advance transitions the focus to the next item. In the left sidebar, the previous item's label dims (opacity 1.0 to 0.5, 200ms) and the next item's label brightens (0.5 to 1.0, 200ms) with the accent border sliding down via a translateY transition. In the right detail area, the content crossfades: current content fades out (150ms) while new content fades in (200ms, delayed 100ms). This is a calm, information-dense transition -- no FLIP gymnastics, no scale effects. The content changes; the structure stays.
-
-**First step:** Only the first item is highlighted. The sidebar shows all items from the start (no progressive sidebar build -- the audience sees the full scope immediately). The detail area shows the first item's content.
-
-### Why the Sidebar Matters
-
-The sidebar is the key differentiator. It gives the audience a persistent sense of progress and scope. After item 3, the audience can glance left and see "we have covered 3, there are 4 more." This reduces the cognitive overhead of "how much longer?" that plagues any step-reveal presentation. The sidebar is the audience's map, and it costs almost no screen real estate.
-
-### Content Format
-
-```
-type: focus-list
-
-# Platform Capabilities
-
-1. Authentication
-   Enterprise SSO, MFA, and session management for 2M+ daily active users.
-   metric: 99.997% | uptime
-
-2. Billing Engine
-   Usage-based billing with real-time metering and 14-currency support.
-   metric: $4.2B | processed annually
-
-3. Feature Flags
-   Progressive rollout with automatic rollback on error-rate spikes.
-
-4. Observability
-   Distributed tracing across 340 microservices with 15-second alert latency.
-   metric: 15s | alert latency
-```
+If no dates are provided, t values are distributed evenly (0/(n-1), 1/(n-1), ..., 1).
 
 ### Why It Is Different
 
-`numbered` = horizontal row of peers, thin description footnote, visual weight distributed equally. `focus-list` = vertical sidebar for navigation, dominant detail panel for depth, visual weight concentrated on the current item. `hero` = single item, no list context. `focus-list` sits between them: one item at a time, but with full awareness of the collection.
+`sequence` = horizontal causal chain, evenly spaced, identical node sizes, no temporal meaning. `timeline` = ascending curved path, temporally proportional, path-drawing animation communicates the journey of getting there. The visual language is completely different because the semantic intent is different.
 
 ---
 
-## 6. Annotated Image (`annotate`)
+## 4. Annotated Image (`annotate`)
 
 ### Speaker Moment
 
@@ -319,8 +228,7 @@ Every step-reveal type supports going back. The principle: reverse animations ar
 
 - `mosaic-reveal` back: last revealed card fades face-down (250ms, no lift effect)
 - `layers` back: top layer slides down and fades out (250ms)
-- `timeline` back: last event's circle, connector, and label fade out simultaneously (200ms)
-- `focus-list` back: sidebar highlight moves up, detail area crossfades (200ms, same as forward)
+- `timeline` back: last event's circle, label arm fade out (200ms); path retracts to previous node (200ms)
 - `annotate` back: last annotation marker and label fade out (200ms)
 
 ---
@@ -383,25 +291,13 @@ This is a specific layout of `comparison` extended to four quadrants. It sounds 
 
 **Recommendation:** Add bottom-to-top as a supported reveal direction in the animation system, used exclusively by `layers`.
 
-### Deviation 3: `focus-list` shows all items from step 1
-
-**Current standard:** Step-reveal types progressively add items (numbered, sequence, icon-bullets all start empty and grow).
-
-**Why `focus-list` needs all items visible from the start:** The sidebar functions as a table of contents. Its value comes from the audience seeing the full scope immediately: "there are 6 things, and we are starting with the first." Hiding future items would eliminate the progress-awareness that is the entire reason this type exists. The reveal is not "add the next item" -- it is "shift focus to the next item."
-
-**Recommendation:** Document `focus-list` as a focus-shifting type rather than an additive-reveal type. The sidebar is complete from step 1; the detail area transitions on each advance.
-
----
-
 ## Summary of New Types
 
 | Type | Identifier | Steps | Primary Mechanic | Speaker Moment |
 |------|-----------|-------|-----------------|----------------|
 | Mosaic Reveal | `mosaic-reveal` | N (card count) | Lift-and-Turn card flip | Building a collection with anticipation |
-| Quote | `quote` | 1 (single-state) | None (static) | Invoking someone else's authority |
 | Layers | `layers` | N (layer count) | Bottom-to-top band entry | Showing composition and architecture |
-| Timeline | `timeline` | N (event count) | Proportional positioning + progressive reveal | Narrating chronological events |
-| Focus List | `focus-list` | N (item count) | Sidebar highlight shift + detail crossfade | Deep-diving a list one item at a time |
+| Timeline | `timeline` | N (event count) | Ascending curved path + progressive draw | Narrating a journey through time |
 | Annotated Image | `annotate` | N (annotation count) | Progressive marker + label reveal on image | Guided tour of a complex visual |
 
-Six types. Each serves a moment no existing type handles. Each is implementable within the 200-line CSS+JS budget. Each respects the zero-dependency, file://, vanilla constraint. Each follows the speaker-first philosophy: the slide creates a moment of focus, then the speaker's voice fills the rest.
+Four types. Each serves a moment no existing type handles. Each is implementable within the 200-line CSS+JS budget. Each respects the zero-dependency, file://, vanilla constraint. Each follows the speaker-first philosophy: the slide creates a moment of focus, then the speaker's voice fills the rest.

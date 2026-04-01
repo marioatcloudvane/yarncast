@@ -71,7 +71,7 @@ Compared to linear decks of the same length
 ---
 id: branch-explore
 type: hero
-next: path-sequence, path-pulse, path-classic
+next: path-sequence, path-pulse, path-classic, demo-mosaic-reveal
 hero-position: left
 hero-icon: branch.svg
 hero-label: EXPLORE V2
@@ -143,6 +143,54 @@ mosaic-highlight: 2
   Data and image moments.
 - Classic types | 25 | --color-accent-4
   Unchanged and fully compatible.
+---
+id: demo-mosaic-reveal
+type: mosaic-reveal
+next: demo-layers
+
+# Our Platform Pillars
+
+1. compass.svg | Navigation
+2. lightning.svg | Performance
+3. chart.svg | Analytics
+4. branch.svg | Branching
+5. check.svg | Reliability
+6. x.svg | Error Handling
+---
+id: demo-layers
+type: layers
+shape: pyramid
+next: demo-timeline
+
+# Our Platform Architecture
+
+1. Infrastructure | Kubernetes, bare-metal, multi-region
+2. Data Layer | Postgres, Redis, event streaming
+3. Platform Services | Auth, billing, feature flags
+4. Application | The product teams build here
+5. Experience | What 2 million users actually see
+---
+id: demo-timeline
+type: timeline
+next: demo-annotate
+
+# From Idea to Launch
+
+1. 2023-Q1 | Research | Interviewed 200 speakers about their pain points.
+2. 2023-Q3 | Prototype | Built the first engine in a weekend hackathon.
+3. 2024-01 | Alpha | 12 early adopters, 47 presentations delivered.
+4. 2024-06 | Beta | Branching engine and presenter view ship.
+5. 2025-09 | Launch | Open source release on GitHub.
+---
+id: demo-annotate
+type: annotate
+image: architecture.svg
+next: convergence
+
+1. 15,25 | Slide Parser | Converts markdown to a slide graph
+2. 50,20 | Render Engine | Builds DOM for each slide type
+3. 80,40 | Animator | Handles all transitions and reveals
+4. 50,75 | Presenter View | Speaker's private cockpit
 ---
 id: convergence
 type: blackout

@@ -792,6 +792,442 @@ YC.animate.sequenceMorph = function(slideEl, slide, newStep) {
   });
 };
 
+// ── Mosaic reveal ──────────────────────────────────────────────────
+
+YC.animate.mosaicReveal = function(slideEl, slide, newStep) {
+  return new Promise(resolve => {
+    if (YC.engine.reducedMotion) {
+      const card = slideEl.querySelector(`.mosaic-card[data-idx="${newStep - 1}"]`);
+      if (card) { card.dataset.state = 'revealed'; }
+      const dots = slideEl.querySelector('.dot-indicator');
+      if (dots) dots.replaceWith(YC.renderers.dotIndicator(slide.data.items.length, newStep));
+      requestAnimationFrame(resolve);
+      return;
+    }
+
+    const card = slideEl.querySelector(`.mosaic-card[data-idx="${newStep - 1}"]`);
+    if (!card) { resolve(); return; }
+
+    const back = card.querySelector('.mosaic-card-back');
+    const face = card.querySelector('.mosaic-card-face');
+
+    card.style.transition = 'transform 150ms ease-out, box-shadow 150ms ease-out';
+    card.style.transform = 'scale(1.06) perspective(600px) rotateY(12deg)';
+    card.style.boxShadow = '0 8px 24px rgba(0,0,0,0.15)';
+
+    setTimeout(() => {
+      if (back) { back.style.transition = 'opacity 250ms ease-out'; back.style.opacity = '0'; }
+      if (face) { face.style.transition = 'opacity 250ms ease-out'; face.style.opacity = '1'; }
+      card.style.transition = 'transform 250ms ease-out, box-shadow 250ms ease-out';
+      card.style.transform = 'scale(1) perspective(600px) rotateY(0deg)';
+      card.style.boxShadow = 'none';
+    }, 150);
+
+    setTimeout(() => {
+      card.dataset.state = 'revealed';
+      card.style.transition = '';
+      card.style.transform = '';
+      card.style.boxShadow = '';
+      if (back) { back.style.transition = ''; }
+      if (face) { face.style.transition = ''; }
+      const dots = slideEl.querySelector('.dot-indicator');
+      if (dots) dots.replaceWith(YC.renderers.dotIndicator(slide.data.items.length, newStep));
+      resolve();
+    }, 420);
+  });
+};
+
+YC.animate.mosaicRevealBack = function(slideEl, slide, newStep) {
+  return new Promise(resolve => {
+    if (YC.engine.reducedMotion) {
+      const card = slideEl.querySelector(`.mosaic-card[data-idx="${newStep}"]`);
+      if (card) { card.dataset.state = 'hidden'; }
+      const dots = slideEl.querySelector('.dot-indicator');
+      if (dots) dots.replaceWith(YC.renderers.dotIndicator(slide.data.items.length, newStep));
+      requestAnimationFrame(resolve);
+      return;
+    }
+
+    const card = slideEl.querySelector(`.mosaic-card[data-idx="${newStep}"]`);
+    if (!card) { resolve(); return; }
+
+    const back = card.querySelector('.mosaic-card-back');
+    const face = card.querySelector('.mosaic-card-face');
+
+    if (face) { face.style.transition = 'opacity 250ms ease-out'; face.style.opacity = '0'; }
+    if (back) { back.style.transition = 'opacity 250ms ease-out'; back.style.opacity = '1'; }
+
+    setTimeout(() => {
+      card.dataset.state = 'hidden';
+      if (face) { face.style.transition = ''; }
+      if (back) { back.style.transition = ''; }
+      const dots = slideEl.querySelector('.dot-indicator');
+      if (dots) dots.replaceWith(YC.renderers.dotIndicator(slide.data.items.length, newStep));
+      resolve();
+    }, 270);
+  });
+};
+
+// ── Layers reveal ──────────────────────────────────────────────────
+
+YC.animate.layersReveal = function(slideEl, slide, newStep) {
+  return new Promise(resolve => {
+    const stack = slideEl.querySelector('.layers-stack');
+    if (!stack) { resolve(); return; }
+
+    const items = slide.data.items;
+    const item = items[newStep - 1];
+    if (!item) { resolve(); return; }
+
+    const prevActive = stack.querySelector('.layers-band[data-active="true"]');
+    if (prevActive) prevActive.dataset.active = 'false';
+
+    const band = YC.renderers._layersBand(item, newStep - 1, true, slide.data.shape);
+
+    if (YC.engine.reducedMotion) {
+      stack.insertBefore(band, stack.firstChild);
+      const dots = slideEl.querySelector('.dot-indicator');
+      if (dots) dots.replaceWith(YC.renderers.dotIndicator(items.length, newStep));
+      requestAnimationFrame(resolve);
+      return;
+    }
+
+    band.style.transform = 'translateY(2rem)';
+    band.style.opacity = '0';
+    stack.insertBefore(band, stack.firstChild);
+    stack.getBoundingClientRect();
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        band.style.transition = 'transform 300ms ease-out, opacity 300ms ease-out';
+        band.style.transform = 'translateY(0)';
+        band.style.opacity = '1';
+      });
+    });
+
+    setTimeout(() => {
+      band.style.transition = '';
+      band.style.transform = '';
+      const dots = slideEl.querySelector('.dot-indicator');
+      if (dots) dots.replaceWith(YC.renderers.dotIndicator(items.length, newStep));
+      resolve();
+    }, 320);
+  });
+};
+
+YC.animate.layersRevealBack = function(slideEl, slide, newStep) {
+  return new Promise(resolve => {
+    const stack = slideEl.querySelector('.layers-stack');
+    if (!stack) { resolve(); return; }
+
+    const topBand = stack.querySelector('.layers-band:first-child');
+    if (!topBand) { resolve(); return; }
+
+    const newTopBand = stack.querySelector('.layers-band:nth-child(2)');
+    if (newTopBand) newTopBand.dataset.active = 'true';
+
+    if (YC.engine.reducedMotion) {
+      topBand.remove();
+      const dots = slideEl.querySelector('.dot-indicator');
+      if (dots) dots.replaceWith(YC.renderers.dotIndicator(slide.data.items.length, newStep));
+      requestAnimationFrame(resolve);
+      return;
+    }
+
+    topBand.style.transition = 'transform 250ms ease-in, opacity 250ms ease-in';
+    topBand.style.transform = 'translateY(2rem)';
+    topBand.style.opacity = '0';
+
+    setTimeout(() => {
+      topBand.remove();
+      const dots = slideEl.querySelector('.dot-indicator');
+      if (dots) dots.replaceWith(YC.renderers.dotIndicator(slide.data.items.length, newStep));
+      resolve();
+    }, 270);
+  });
+};
+
+// ── Timeline reveal ────────────────────────────────────────────────
+
+YC.animate.timelineReveal = function(slideEl, slide, newStep) {
+  return new Promise(resolve => {
+    const svg = slideEl.querySelector('.timeline-svg');
+    if (!svg) { resolve(); return; }
+
+    const items = slide.data.items;
+    const item = items[newStep - 1];
+    if (!item) { resolve(); return; }
+
+    const P0 = {x:80,y:880}, C1 = {x:250,y:650}, C2 = {x:750,y:350}, P3 = {x:920,y:120};
+
+    const drawnPath = svg.querySelector('.timeline-path-drawn');
+    if (drawnPath) {
+      const P0r = {x:80,y:880}, C1r = {x:250,y:650}, C2r = {x:750,y:350}, P3r = {x:920,y:120};
+      const totalArcLen = YC.renderers._bezierArcLength(1, P0r, C1r, C2r, P3r);
+      const lenToEvent = YC.renderers._bezierArcLength(item.t, P0r, C1r, C2r, P3r);
+      const targetOffset = totalArcLen - lenToEvent;
+      drawnPath.setAttribute('stroke-dasharray', totalArcLen);
+      if (!YC.engine.reducedMotion) {
+        drawnPath.style.transition = 'stroke-dashoffset 250ms ease-in-out';
+      }
+      drawnPath.setAttribute('stroke-dashoffset', targetOffset);
+    }
+
+    const prevNode = svg.querySelector('.timeline-node.active');
+    if (prevNode) {
+      prevNode.classList.remove('active');
+      prevNode.classList.add('previous');
+      if (!YC.engine.reducedMotion) {
+        prevNode.style.transition = 'r 150ms ease-out, opacity 150ms ease-out';
+      }
+      prevNode.setAttribute('r', '12');
+      prevNode.setAttribute('opacity', '0.7');
+    }
+
+    if (YC.engine.reducedMotion) {
+      const eventGroup = YC.renderers._timelineEventGroup(item, newStep - 1, P0, C1, C2, P3, true);
+      svg.appendChild(eventGroup);
+      const dots = slideEl.querySelector('.dot-indicator');
+      if (dots) dots.replaceWith(YC.renderers.dotIndicator(items.length, newStep));
+      requestAnimationFrame(resolve);
+      return;
+    }
+
+    setTimeout(() => {
+      const eventGroup = YC.renderers._timelineEventGroup(item, newStep - 1, P0, C1, C2, P3, true);
+      const node = eventGroup.querySelector('.timeline-node');
+      const arm  = eventGroup.querySelector('.timeline-arm');
+      const labelGroup = eventGroup.querySelector('.timeline-label-group');
+
+      node.setAttribute('r', '0');
+      arm.setAttribute('opacity', '0');
+      labelGroup.setAttribute('opacity', '0');
+
+      svg.appendChild(eventGroup);
+
+      requestAnimationFrame(() => {
+        node.style.transition = 'r 150ms ease-out';
+        node.setAttribute('r', '16');
+      });
+
+      setTimeout(() => {
+        arm.style.transition = 'opacity 200ms ease-out';
+        arm.setAttribute('opacity', '0.4');
+        labelGroup.style.transition = 'opacity 200ms ease-out';
+        labelGroup.setAttribute('opacity', '1');
+      }, 150);
+    }, 200);
+
+    setTimeout(() => {
+      const dots = slideEl.querySelector('.dot-indicator');
+      if (dots) dots.replaceWith(YC.renderers.dotIndicator(items.length, newStep));
+      resolve();
+    }, 570);
+  });
+};
+
+YC.animate.timelineRevealBack = function(slideEl, slide, newStep) {
+  return new Promise(resolve => {
+    const svg = slideEl.querySelector('.timeline-svg');
+    if (!svg) { resolve(); return; }
+
+    const items = slide.data.items;
+    const removedIdx = newStep;
+    const eventGroup = svg.querySelector(`.timeline-event[data-idx="${removedIdx}"]`);
+
+    if (eventGroup) {
+      const arm = eventGroup.querySelector('.timeline-arm');
+      const labelGroup = eventGroup.querySelector('.timeline-label-group');
+      const node = eventGroup.querySelector('.timeline-node');
+      if (!YC.engine.reducedMotion) {
+        if (arm) { arm.style.transition = 'opacity 200ms ease-out'; arm.setAttribute('opacity', '0'); }
+        if (labelGroup) { labelGroup.style.transition = 'opacity 200ms ease-out'; labelGroup.setAttribute('opacity', '0'); }
+        if (node) { node.style.transition = 'r 200ms ease-out, opacity 200ms ease-out'; node.setAttribute('r', '0'); node.setAttribute('opacity', '0'); }
+      }
+    }
+
+    const drawnPath = svg.querySelector('.timeline-path-drawn');
+    if (drawnPath) {
+      const P0r = {x:80,y:880}, C1r = {x:250,y:650}, C2r = {x:750,y:350}, P3r = {x:920,y:120};
+      const totalArcLen = YC.renderers._bezierArcLength(1, P0r, C1r, C2r, P3r);
+      const targetOffset = newStep > 0
+        ? totalArcLen - YC.renderers._bezierArcLength(items[newStep - 1].t, P0r, C1r, C2r, P3r)
+        : totalArcLen;
+      drawnPath.setAttribute('stroke-dasharray', totalArcLen);
+      if (!YC.engine.reducedMotion) {
+        drawnPath.style.transition = 'stroke-dashoffset 200ms ease-in-out';
+      }
+      drawnPath.setAttribute('stroke-dashoffset', targetOffset);
+    }
+
+    const newActiveGroup = svg.querySelector(`.timeline-event[data-idx="${newStep - 1}"]`);
+    if (newActiveGroup) {
+      const node = newActiveGroup.querySelector('.timeline-node');
+      if (node) {
+        node.classList.remove('previous');
+        node.classList.add('active');
+        if (!YC.engine.reducedMotion) {
+          node.style.transition = 'r 150ms ease-out, opacity 150ms ease-out';
+        }
+        node.setAttribute('r', '16');
+        node.setAttribute('opacity', '1');
+      }
+    }
+
+    setTimeout(() => {
+      if (eventGroup) eventGroup.remove();
+      const dots = slideEl.querySelector('.dot-indicator');
+      if (dots) dots.replaceWith(YC.renderers.dotIndicator(items.length, newStep));
+      resolve();
+    }, YC.engine.reducedMotion ? 0 : 220);
+  });
+};
+
+// ── Annotate reveal ────────────────────────────────────────────────
+
+YC.animate.annotateReveal = function(slideEl, slide, newStep) {
+  return new Promise(resolve => {
+    const layer = slideEl.querySelector('.annotate-layer');
+    if (!layer) { resolve(); return; }
+
+    const items = slide.data.items;
+    const item = items[newStep - 1];
+    if (!item) { resolve(); return; }
+
+    layer.querySelectorAll('.annotate-marker-group').forEach(g => {
+      g.dataset.dimmed = 'true';
+    });
+
+    const { x, y } = item;
+    const armLen = 6;
+    let pillX, pillY;
+    if (x < 50 && y < 50)       { pillX = x + armLen; pillY = y + armLen; }
+    else if (x >= 50 && y < 50) { pillX = x - armLen; pillY = y + armLen; }
+    else if (x < 50 && y >= 50) { pillX = x + armLen; pillY = y - armLen; }
+    else                         { pillX = x - armLen; pillY = y - armLen; }
+
+    const NS = 'http://www.w3.org/2000/svg';
+
+    const group = document.createElement('div');
+    group.className = 'annotate-marker-group';
+    group.style.cssText = 'position:absolute;inset:0;';
+    group.dataset.idx = newStep - 1;
+    group.dataset.dimmed = 'false';
+
+    const marker = document.createElement('div');
+    marker.className = 'annotate-marker';
+    marker.style.left = x + '%';
+    marker.style.top  = y + '%';
+    const numEl = document.createElement('span');
+    numEl.className = 'annotate-marker-num';
+    numEl.textContent = String(newStep);
+    marker.appendChild(numEl);
+    group.appendChild(marker);
+
+    const connSvg = document.createElementNS(NS, 'svg');
+    connSvg.setAttribute('class', 'annotate-connector');
+    connSvg.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:visible;width:100%;height:100%;';
+    const line = document.createElementNS(NS, 'line');
+    line.setAttribute('x1', x + '%'); line.setAttribute('y1', y + '%');
+    line.setAttribute('x2', pillX + '%'); line.setAttribute('y2', pillY + '%');
+    line.setAttribute('stroke', 'var(--color-accent-1)');
+    line.setAttribute('stroke-width', '1.5');
+    line.setAttribute('opacity', '0.6');
+    connSvg.appendChild(line);
+    group.appendChild(connSvg);
+
+    const pill = document.createElement('div');
+    pill.className = 'annotate-pill';
+    pill.style.left = pillX + '%';
+    pill.style.top  = pillY + '%';
+    const labelEl = document.createElement('div');
+    labelEl.className = 'annotate-pill-label';
+    labelEl.textContent = item.label;
+    pill.appendChild(labelEl);
+    if (item.description) {
+      const descEl = document.createElement('div');
+      descEl.className = 'annotate-pill-desc';
+      descEl.textContent = item.description;
+      pill.appendChild(descEl);
+    }
+    group.appendChild(pill);
+
+    if (YC.engine.reducedMotion) {
+      layer.appendChild(group);
+      const dots = slideEl.querySelector('.dot-indicator');
+      if (dots) dots.replaceWith(YC.renderers.dotIndicator(items.length, newStep));
+      requestAnimationFrame(resolve);
+      return;
+    }
+
+    marker.style.transform = 'translate(-50%, -50%) scale(0)';
+    pill.style.opacity = '0';
+
+    try {
+      const totalLen = line.getTotalLength();
+      line.setAttribute('stroke-dasharray', totalLen);
+      line.setAttribute('stroke-dashoffset', totalLen);
+    } catch(e) { /* SVG not in DOM yet — skip dashoffset animation */ }
+
+    layer.appendChild(group);
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        marker.style.transition = 'transform 200ms ease-out';
+        marker.style.transform = 'translate(-50%, -50%) scale(1)';
+      });
+    });
+
+    setTimeout(() => {
+      try {
+        const totalLen = line.getTotalLength();
+        line.setAttribute('stroke-dasharray', totalLen);
+        line.setAttribute('stroke-dashoffset', totalLen);
+        line.style.transition = 'stroke-dashoffset 150ms ease-out';
+        line.setAttribute('stroke-dashoffset', '0');
+      } catch(e) { /* not in DOM */ }
+    }, 100);
+
+    setTimeout(() => {
+      pill.style.transition = 'opacity 200ms ease-out';
+      pill.style.opacity = '1';
+    }, 200);
+
+    setTimeout(() => {
+      marker.style.transition = '';
+      line.style.transition = '';
+      pill.style.transition = '';
+      const dots = slideEl.querySelector('.dot-indicator');
+      if (dots) dots.replaceWith(YC.renderers.dotIndicator(items.length, newStep));
+      resolve();
+    }, 420);
+  });
+};
+
+YC.animate.annotateRevealBack = function(slideEl, slide, newStep) {
+  return new Promise(resolve => {
+    const layer = slideEl.querySelector('.annotate-layer');
+    if (!layer) { resolve(); return; }
+
+    const removedGroup = layer.querySelector(`.annotate-marker-group[data-idx="${newStep}"]`);
+
+    if (removedGroup && !YC.engine.reducedMotion) {
+      removedGroup.style.transition = 'opacity 200ms ease-out';
+      removedGroup.style.opacity = '0';
+    }
+
+    const newActive = layer.querySelector(`.annotate-marker-group[data-idx="${newStep - 1}"]`);
+    if (newActive) newActive.dataset.dimmed = 'false';
+
+    setTimeout(() => {
+      if (removedGroup) removedGroup.remove();
+      const dots = slideEl.querySelector('.dot-indicator');
+      if (dots) dots.replaceWith(YC.renderers.dotIndicator(slide.data.items.length, newStep));
+      resolve();
+    }, YC.engine.reducedMotion ? 0 : 220);
+  });
+};
+
 YC.animate.sequenceMorphBack = function(slideEl, slide, newStep) {
   return new Promise(resolve => {
     const row = slideEl.querySelector('.items-row');

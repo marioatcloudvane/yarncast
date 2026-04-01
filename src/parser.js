@@ -130,8 +130,12 @@ YC._parseSlide = function(chunk, errors) {
     case 'tension':     slide = YC._parseTension(base, body); break;
     case 'pulse':       slide = YC._parsePulse(base, meta, body); break;
     case 'sequence':    slide = YC._parseSequence(base, meta, body); break;
-    case 'blackout':    slide = YC._parseBlackout(base, meta, body); break;
-    case 'spotlight':   slide = YC._parseSpotlight(base, meta, body); break;
+    case 'blackout':       slide = YC._parseBlackout(base, meta, body); break;
+    case 'spotlight':      slide = YC._parseSpotlight(base, meta, body); break;
+    case 'mosaic-reveal':  slide = YC._parseMosaicReveal(base, body); break;
+    case 'layers':         slide = YC._parseLayers(base, meta, body); break;
+    case 'timeline':       slide = YC._parseTimeline(base, meta, body); break;
+    case 'annotate':       slide = YC._parseAnnotate(base, meta, body); break;
     default:
       errors.push(`Slide "${meta.id}" has unknown type "${meta.type}".`);
       return null;
@@ -527,5 +531,160 @@ YC._parseSpotlight = function(base, meta, body) {
     console.warn(`[YarnCast] Spotlight slide "${base.id}" has no image field.`);
   }
   base.stepCount = 0;
+  return base;
+};
+
+// ── Mosaic Reveal ──────────────────────────────────────────────────
+
+YC._parseMosaicReveal = function(base, body) {
+  const lines = body.split('\n');
+  let heading = '';
+  const items = [];
+
+  for (const line of lines) {
+    const tl = line.trim();
+    if (tl.startsWith('# ')) { heading = tl.slice(2).trim(); continue; }
+    const im = tl.match(/^(\d+)\.\s+(?:([^\|]+\.svg)\s*\|\s*)?(.+)$/i);
+    if (im) {
+      items.push({ icon: im[2] ? im[2].trim() : null, title: im[3].trim() });
+    }
+  }
+
+  if (items.length <= 1) {
+    console.warn(`[YarnCast] Mosaic-reveal slide "${base.id}" has fewer than 2 items. Rendering empty state.`);
+  } else if (items.length >= 9) {
+    console.warn(`[YarnCast] Mosaic-reveal slide "${base.id}" has ${items.length} items (recommended: 2-8). All items will be rendered.`);
+  }
+
+  base.data = { heading, items };
+  base.stepCount = items.length <= 1 ? 0 : items.length;
+  return base;
+};
+
+// ── Layers ─────────────────────────────────────────────────────────
+
+YC._parseLayers = function(base, meta, body) {
+  const lines = body.split('\n');
+  let heading = '';
+  const items = [];
+  const rawShape = (meta['shape'] || 'stack').toLowerCase();
+  let shape = rawShape;
+  if (shape !== 'stack' && shape !== 'pyramid') {
+    console.warn(`[YarnCast] Layers slide "${base.id}" has unknown shape "${meta['shape']}". Using "stack".`);
+    shape = 'stack';
+  }
+
+  for (const line of lines) {
+    const tl = line.trim();
+    if (tl.startsWith('# ')) { heading = tl.slice(2).trim(); continue; }
+    const im = tl.match(/^(\d+)\.\s+([^\|]+?)(?:\s*\|\s*(.+))?$/);
+    if (im) {
+      items.push({ label: im[2].trim(), description: im[3] ? im[3].trim() : '' });
+    }
+  }
+
+  base.data = { heading, shape, items };
+  base.stepCount = items.length;
+  return base;
+};
+
+// ── Timeline ───────────────────────────────────────────────────────
+
+YC._parseTimeline = function(base, meta, body) {
+  const lines = body.split('\n');
+  let heading = '';
+  const items = [];
+
+  const parseDate = (str) => {
+    const s = str.trim();
+    let m;
+    m = s.match(/^(\d{4})-(\d{2})$/);
+    if (m) return parseInt(m[1], 10) * 12 + (parseInt(m[2], 10) - 1);
+    m = s.match(/^(\d{4})$/);
+    if (m) return parseInt(m[1], 10) * 12;
+    m = s.match(/^(\d{4})-Q([1-4])$/i);
+    if (m) {
+      const qMap = [1, 4, 7, 10];
+      return parseInt(m[1], 10) * 12 + (qMap[parseInt(m[2], 10) - 1] - 1);
+    }
+    return null;
+  };
+
+  for (const line of lines) {
+    const tl = line.trim();
+    if (tl.startsWith('# ')) { heading = tl.slice(2).trim(); continue; }
+    const im = tl.match(/^(\d+)\.\s+([^\|]+?)\s*\|\s*([^\|]+?)(?:\s*\|\s*(.+))?$/);
+    if (im) {
+      items.push({
+        date: im[2].trim(),
+        label: im[3].trim(),
+        description: im[4] ? im[4].trim() : ''
+      });
+    }
+  }
+
+  const dateValues = items.map(it => parseDate(it.date));
+  const hasValidDates = dateValues.every(v => v !== null);
+
+  if (!hasValidDates) {
+    console.warn(`[YarnCast] Timeline "${base.id}" has non-date values. Events will be evenly spaced.`);
+  }
+
+  items.forEach((item, i) => {
+    if (hasValidDates) {
+      item.dateValue = dateValues[i];
+    }
+  });
+
+  let minDate, maxDate;
+  if (hasValidDates) {
+    minDate = Math.min(...dateValues);
+    maxDate = Math.max(...dateValues);
+  }
+
+  items.forEach((item, i) => {
+    if (hasValidDates && minDate !== maxDate) {
+      item.t = (item.dateValue - minDate) / (maxDate - minDate);
+    } else {
+      item.t = items.length <= 1 ? 0.5 : i / (items.length - 1);
+    }
+  });
+
+  base.data = { heading, hasValidDates, items };
+  base.stepCount = items.length;
+  return base;
+};
+
+// ── Annotate ───────────────────────────────────────────────────────
+
+YC._parseAnnotate = function(base, meta, body) {
+  const image = meta['image'] || '';
+  if (!image) {
+    console.warn(`[YarnCast] Annotate slide "${base.id}" has no image field.`);
+  }
+
+  const lines = body.split('\n');
+  const items = [];
+
+  for (const line of lines) {
+    const tl = line.trim();
+    const im = tl.match(/^(\d+)\.\s+(\d+)\s*,\s*(\d+)\s*\|\s*([^\|]+?)(?:\s*\|\s*(.+))?$/);
+    if (im) {
+      const xRaw = im[2], yRaw = im[3];
+      const xInt = parseInt(xRaw, 10), yInt = parseInt(yRaw, 10);
+      if (isNaN(xInt) || isNaN(yInt) || xRaw !== String(xInt) || yRaw !== String(yInt)) {
+        console.warn(`[YarnCast] Annotate slide "${base.id}" item ${im[1]}: coordinates must be integers 0-100.`);
+      }
+      items.push({
+        x: Math.max(0, Math.min(100, parseInt(xRaw, 10))),
+        y: Math.max(0, Math.min(100, parseInt(yRaw, 10))),
+        label: im[4].trim(),
+        description: im[5] ? im[5].trim() : ''
+      });
+    }
+  }
+
+  base.data = { image, items };
+  base.stepCount = items.length;
   return base;
 };

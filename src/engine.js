@@ -194,6 +194,14 @@ YC.engine = {
             await YC.animate.pulseReveal(slideEl, slide, newStep);
           } else if (slide.type === 'sequence') {
             await YC.animate.sequenceMorph(slideEl, slide, newStep);
+          } else if (slide.type === 'mosaic-reveal') {
+            await YC.animate.mosaicReveal(slideEl, slide, newStep);
+          } else if (slide.type === 'layers') {
+            await YC.animate.layersReveal(slideEl, slide, newStep);
+          } else if (slide.type === 'timeline') {
+            await YC.animate.timelineReveal(slideEl, slide, newStep);
+          } else if (slide.type === 'annotate') {
+            await YC.animate.annotateReveal(slideEl, slide, newStep);
           }
         }
         if (YC.presenter) YC.presenter._broadcast({ type: 'state', slideId, step: newStep, history: YC.engine.history });
@@ -294,6 +302,38 @@ YC.engine = {
           const slideEl = pane?.querySelector('.slide');
           if (slideEl) {
             await YC.animate.sequenceMorphBack(slideEl, slide, newState.step);
+            return;
+          }
+        }
+        if (slide && slide.type === 'mosaic-reveal') {
+          const pane = document.getElementById('slide-container').querySelector('.slide-pane.active');
+          const slideEl = pane?.querySelector('.slide');
+          if (slideEl) {
+            await YC.animate.mosaicRevealBack(slideEl, slide, newState.step);
+            return;
+          }
+        }
+        if (slide && slide.type === 'layers') {
+          const pane = document.getElementById('slide-container').querySelector('.slide-pane.active');
+          const slideEl = pane?.querySelector('.slide');
+          if (slideEl) {
+            await YC.animate.layersRevealBack(slideEl, slide, newState.step);
+            return;
+          }
+        }
+        if (slide && slide.type === 'timeline') {
+          const pane = document.getElementById('slide-container').querySelector('.slide-pane.active');
+          const slideEl = pane?.querySelector('.slide');
+          if (slideEl) {
+            await YC.animate.timelineRevealBack(slideEl, slide, newState.step);
+            return;
+          }
+        }
+        if (slide && slide.type === 'annotate') {
+          const pane = document.getElementById('slide-container').querySelector('.slide-pane.active');
+          const slideEl = pane?.querySelector('.slide');
+          if (slideEl) {
+            await YC.animate.annotateRevealBack(slideEl, slide, newState.step);
             return;
           }
         }
