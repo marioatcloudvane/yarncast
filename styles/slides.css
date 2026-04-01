@@ -450,7 +450,7 @@ html, body {
   padding: var(--slide-padding);
   display: flex;
   flex-direction: column;
-  gap: 0.6em;
+  gap: 1.4em;
 }
 .slide-barchart .slide-heading {
   font-size: calc(var(--font-size-title) * 0.75);
@@ -881,6 +881,47 @@ html, body {
   text-align: center;
   max-width: 8em;
 }
+/* Pulse stacking pill history */
+.pulse-history {
+  position: absolute;
+  bottom: var(--slide-padding);
+  right: var(--slide-padding);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  width: 18em;
+}
+.pulse-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  background: #ffffff;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--border-radius);
+  padding: 0.7em 1em;
+  transition: opacity 0.35s ease-out, transform 0.35s ease-out;
+}
+.pulse-pill[data-age="0"] { opacity: 1; }
+.pulse-pill[data-age="1"] { opacity: 0.6; }
+.pulse-pill[data-age="2"] { opacity: 0.35; }
+.pulse-pill[data-age="3"] { opacity: 0.15; }
+.pulse-pill-swatch {
+  width: 0.75em;
+  height: 0.75em;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.pulse-pill-name {
+  flex: 1;
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  color: var(--color-text);
+}
+.pulse-pill-value {
+  font-size: var(--font-size-caption);
+  font-weight: 800;
+}
+
 /* Pulse detail panel (reuses bar-chart detail styles) */
 .pulse-detail {
   position: absolute;

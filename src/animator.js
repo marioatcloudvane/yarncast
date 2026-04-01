@@ -433,10 +433,16 @@ YC.animate.vanish = function(container, incoming, direction) {
       return;
     }
 
-    // Both panes overlap for the full duration — no gap, no flash
+    // Both panes overlap for the full duration — no gap, no flash.
+    // Set starting visual state before insert so browser never renders a visible frame.
+    inPane.style.opacity = '0';
+    inPane.style.filter = 'blur(6px)';
     container.appendChild(inPane);
 
     requestAnimationFrame(() => {
+      // Clear inline styles — CSS keyframe takes over from this point
+      inPane.style.opacity = '';
+      inPane.style.filter = '';
       outgoing.classList.add('vanish-out');
       inPane.classList.add('vanish-in');
       inPane.classList.add('active');
@@ -616,35 +622,85 @@ YC.animate.metricCountUp = function(slideEl, data) {
 YC.animate.pulseReveal = function(slideEl, slide, newStep) {
   return new Promise(resolve => {
     const newSlideEl = YC.renderers.pulse(slide, newStep);
-    const oldViz  = slideEl.querySelector('.pulse-viz-area');
-    const newViz  = newSlideEl.querySelector('.pulse-viz-area');
+
+    // Update viz area (donut/line/scale)
+    const oldViz = slideEl.querySelector('.pulse-viz-area');
+    const newViz = newSlideEl.querySelector('.pulse-viz-area');
     if (oldViz && newViz) oldViz.replaceWith(newViz);
-    const oldDetail = slideEl.querySelector('.pulse-detail');
-    const newDetail = newSlideEl.querySelector('.pulse-detail');
-    if (oldDetail && newDetail) { oldDetail.replaceWith(newDetail); }
-    else if (!oldDetail && newDetail) { slideEl.appendChild(newDetail); }
-    else if (oldDetail && !newDetail) { oldDetail.remove(); }
+
+    // Animate pill history: slide existing pills up, fade by age, add new pill at bottom
+    const oldHistory = slideEl.querySelector('.pulse-history');
+    const newHistory = newSlideEl.querySelector('.pulse-history');
+
+    if (oldHistory && newHistory) {
+      const existingPills = [...oldHistory.querySelectorAll('.pulse-pill')];
+
+      // Animate existing pills: shift up and age them
+      existingPills.forEach(pill => {
+        const currentAge = parseInt(pill.dataset.age || '0', 10);
+        const newAge = currentAge + 1;
+        pill.style.transform = 'translateY(-44px)';
+        pill.dataset.age = newAge; // triggers CSS opacity transition
+      });
+
+      // Append new bottom pill from the re-rendered history (age=0)
+      const newBottomPill = newHistory.querySelector('.pulse-pill[data-age="0"]');
+      if (newBottomPill) {
+        newBottomPill.style.opacity = '0';
+        newBottomPill.style.transform = 'translateY(12px)';
+        oldHistory.appendChild(newBottomPill);
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            newBottomPill.style.opacity = '1';
+            newBottomPill.style.transform = 'translateY(0)';
+          });
+        });
+      }
+
+      // After animation, clean up pills that are now too old and reset transforms
+      setTimeout(() => {
+        [...oldHistory.querySelectorAll('.pulse-pill')].forEach(pill => {
+          if (parseInt(pill.dataset.age, 10) > 3) pill.remove();
+          else pill.style.transform = '';
+        });
+      }, 380);
+    } else if (oldHistory && !newHistory) {
+      oldHistory.remove();
+    } else if (!oldHistory && newHistory) {
+      slideEl.appendChild(newHistory);
+    }
+
+    // Dot indicator
     const oldDots = slideEl.querySelector('.dot-indicator');
     const newDots = newSlideEl.querySelector('.dot-indicator');
     if (oldDots && newDots) oldDots.replaceWith(newDots);
     else if (!oldDots && newDots) slideEl.appendChild(newDots);
-    setTimeout(resolve, 400);
+
+    setTimeout(resolve, 420);
   });
 };
 
 YC.animate.pulseRevealBack = function(slideEl, slide, newStep) {
   return new Promise(resolve => {
     const newSlideEl = YC.renderers.pulse(slide, newStep);
-    const oldViz  = slideEl.querySelector('.pulse-viz-area');
-    const newViz  = newSlideEl.querySelector('.pulse-viz-area');
+
+    // Update viz area
+    const oldViz = slideEl.querySelector('.pulse-viz-area');
+    const newViz = newSlideEl.querySelector('.pulse-viz-area');
     if (oldViz && newViz) oldViz.replaceWith(newViz);
-    const oldDetail = slideEl.querySelector('.pulse-detail');
-    const newDetail = newSlideEl.querySelector('.pulse-detail');
-    if (oldDetail && newDetail) { oldDetail.replaceWith(newDetail); }
-    else if (oldDetail && !newDetail) { oldDetail.remove(); }
+
+    // Replace pill history directly (back navigation is mechanical)
+    const oldHistory = slideEl.querySelector('.pulse-history');
+    const newHistory = newSlideEl.querySelector('.pulse-history');
+    if (oldHistory && newHistory) oldHistory.replaceWith(newHistory);
+    else if (oldHistory && !newHistory) oldHistory.remove();
+    else if (!oldHistory && newHistory) slideEl.appendChild(newHistory);
+
+    // Dot indicator
     const oldDots = slideEl.querySelector('.dot-indicator');
     const newDots = newSlideEl.querySelector('.dot-indicator');
     if (oldDots && newDots) oldDots.replaceWith(newDots);
+
     setTimeout(resolve, 360);
   });
 };
@@ -656,29 +712,83 @@ YC.animate.sequenceMorph = function(slideEl, slide, newStep) {
     const row = slideEl.querySelector('.items-row');
     if (!row) { resolve(); return; }
 
-    // Re-render new state and swap rows
-    const newSlideEl = YC.renderers.sequence(slide, newStep);
-    const newRow = newSlideEl.querySelector('.items-row');
-    if (newRow) row.replaceWith(newRow);
+    const items = slide.data.items;
+    const newItem = items[newStep - 1];
+
+    // ── FIRST: record existing cell positions ──
+    const existingWraps = [...row.querySelectorAll('.seq-node-wrap')];
+    const existingConns = [...row.querySelectorAll('.seq-connector')];
+    const firstRectsWraps = existingWraps.map(c => c.getBoundingClientRect());
+
+    // Mark all previous nodes as inactive
+    existingWraps.forEach(wrap => {
+      const node = wrap.querySelector('.seq-node');
+      if (node) { node.classList.remove('active'); node.classList.add('previous'); }
+    });
+
+    // Add new connector + node (invisible at first)
+    const newConn = document.createElement('div');
+    newConn.className = 'seq-connector';
+    newConn.style.opacity = '0';
+    row.appendChild(newConn);
+
+    const newWrap = document.createElement('div');
+    newWrap.className = 'seq-node-wrap';
+    newWrap.style.transform = 'scale(0)';
+    newWrap.style.opacity = '0';
+    const newNode = document.createElement('div');
+    newNode.className = 'seq-node active';
+    newNode.textContent = newStep;
+    newWrap.appendChild(newNode);
+    const newLabel = document.createElement('div');
+    newLabel.className = 'seq-node-label';
+    newLabel.textContent = newItem.label;
+    newWrap.appendChild(newLabel);
+    row.appendChild(newWrap);
+
+    // ── LAST: read new positions after layout ──
+    row.getBoundingClientRect();
+    const lastRectsWraps = existingWraps.map(c => c.getBoundingClientRect());
+
+    // ── INVERT: snap existing wraps back to first positions ──
+    existingWraps.forEach((wrap, i) => {
+      const dx = firstRectsWraps[i].left - lastRectsWraps[i].left;
+      wrap.style.transition = 'none';
+      wrap.style.transform = `translateX(${dx}px)`;
+    });
+
+    // ── PLAY: release on next frame ──
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        existingWraps.forEach(wrap => {
+          wrap.style.transition = 'transform 0.35s ease-out';
+          wrap.style.transform = '';
+        });
+        newConn.style.transition = 'opacity 0.25s ease-out 0.15s';
+        newConn.style.opacity = '1';
+        newWrap.style.transition = 'transform 0.35s ease-out 0.1s, opacity 0.25s ease-out 0.1s';
+        newWrap.style.transform = 'scale(1)';
+        newWrap.style.opacity = '1';
+      });
+    });
 
     // Description crossfade
     const desc = slideEl.querySelector('.desc-area');
-    const newDesc = newSlideEl.querySelector('.desc-area');
-    if (desc && newDesc) {
+    if (desc) {
       desc.classList.add('fading');
       setTimeout(() => {
-        desc.textContent = newDesc.textContent;
+        desc.textContent = newItem.description || '';
         desc.classList.remove('fading');
       }, 150);
     }
 
     // Dot indicator
     const dots = slideEl.querySelector('.dot-indicator');
-    const newDots = newSlideEl.querySelector('.dot-indicator');
+    const newDots = YC.renderers.dotIndicator(items.length, newStep);
     if (dots && newDots) dots.replaceWith(newDots);
     else if (!dots && newDots) slideEl.appendChild(newDots);
 
-    setTimeout(resolve, 350);
+    setTimeout(resolve, 420);
   });
 };
 
@@ -687,24 +797,78 @@ YC.animate.sequenceMorphBack = function(slideEl, slide, newStep) {
     const row = slideEl.querySelector('.items-row');
     if (!row) { resolve(); return; }
 
-    const newSlideEl = YC.renderers.sequence(slide, newStep);
-    const newRow = newSlideEl.querySelector('.items-row');
-    if (newRow) row.replaceWith(newRow);
+    const items = slide.data.items;
+    const wraps = [...row.querySelectorAll('.seq-node-wrap')];
+    const conns = [...row.querySelectorAll('.seq-connector')];
 
+    if (wraps.length === 0) { resolve(); return; }
+
+    const leavingWrap = wraps[wraps.length - 1];
+    const leavingConn = conns[conns.length - 1];
+    const remainingWraps = wraps.slice(0, wraps.length - 1);
+
+    // ── FIRST: record remaining positions before removal ──
+    const firstRects = remainingWraps.map(c => c.getBoundingClientRect());
+
+    // Reactivate last remaining node
+    if (remainingWraps.length > 0) {
+      const lastNode = remainingWraps[remainingWraps.length - 1].querySelector('.seq-node');
+      if (lastNode) { lastNode.classList.remove('previous'); lastNode.classList.add('active'); }
+    }
+
+    // Animate leaving wrap out
+    leavingWrap.style.transition = 'transform 0.3s ease-in, opacity 0.3s ease-in';
+    leavingWrap.style.transform = 'scale(0)';
+    leavingWrap.style.opacity = '0';
+    if (leavingConn) {
+      leavingConn.style.transition = 'opacity 0.2s ease-in';
+      leavingConn.style.opacity = '0';
+    }
+
+    // Description crossfade immediately
+    const prevItem = items[newStep - 1];
     const desc = slideEl.querySelector('.desc-area');
-    const newDesc = newSlideEl.querySelector('.desc-area');
-    if (desc && newDesc) {
+    if (desc) {
       desc.classList.add('fading');
       setTimeout(() => {
-        desc.textContent = newDesc.textContent;
+        desc.textContent = prevItem ? (prevItem.description || '') : '';
         desc.classList.remove('fading');
       }, 150);
     }
 
+    // Dot indicator
     const dots = slideEl.querySelector('.dot-indicator');
-    const newDots = newSlideEl.querySelector('.dot-indicator');
+    const newDots = YC.renderers.dotIndicator(items.length, newStep);
     if (dots && newDots) dots.replaceWith(newDots);
 
-    setTimeout(resolve, 300);
+    setTimeout(() => {
+      leavingWrap.remove();
+      if (leavingConn) leavingConn.remove();
+
+      if (remainingWraps.length === 0) { resolve(); return; }
+
+      // ── LAST: read positions after removal ──
+      row.getBoundingClientRect();
+      const lastRects = remainingWraps.map(c => c.getBoundingClientRect());
+
+      // ── INVERT ──
+      remainingWraps.forEach((wrap, i) => {
+        const dx = firstRects[i].left - lastRects[i].left;
+        wrap.style.transition = 'none';
+        wrap.style.transform = `translateX(${dx}px)`;
+      });
+
+      // ── PLAY ──
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          remainingWraps.forEach(wrap => {
+            wrap.style.transition = 'transform 0.35s ease-out';
+            wrap.style.transform = '';
+          });
+        });
+      });
+
+      setTimeout(resolve, 400);
+    }, 320);
   });
 };

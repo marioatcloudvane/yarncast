@@ -99,18 +99,7 @@ YC.engine = {
       slideEl = YC.renderers.branch(parentSlide, graph, YC.engine.thumbnailCache, null);
       YC.engine._bindBranchCards(slideEl, parentSlide);
 
-      // Branch momentum: auto-advance if all visited and convergence exists
-      const nextIds = parentSlide.next;
-      const visitedSet = YC.engine.visitedBranches;
-      const allVisited = nextIds.every(id => visitedSet.has(parentId + ':' + id));
-      if (allVisited) {
-        const convergenceId = YC.engine._findConvergenceSlide(parentId);
-        if (convergenceId) {
-          YC.engine._autoAdvanceTimer = setTimeout(() => {
-            YC.engine.navigateTo(convergenceId);
-          }, 1500);
-        }
-      }
+      // No auto-advance: speaker controls when to leave the branch overview
     } else {
       currentSlide = graph.slides.get(slideId);
       if (!currentSlide) { YC.engine._fatal(`Slide "${slideId}" not found.`); return; }
@@ -173,7 +162,17 @@ YC.engine = {
     try {
       const { slideId, step } = YC.engine._current();
 
-      if (slideId.startsWith('__branch__')) return; // handled by card clicks
+      if (slideId.startsWith('__branch__')) {
+        const parentId = slideId.slice('__branch__'.length);
+        const parentSlide = YC.engine.graph.slides.get(parentId);
+        const visitedSet = YC.engine.visitedBranches;
+        const allVisited = parentSlide && parentSlide.next.every(id => visitedSet.has(parentId + ':' + id));
+        if (allVisited) {
+          const convergenceId = YC.engine._findConvergenceSlide(parentId);
+          if (convergenceId) YC.engine.navigateTo(convergenceId);
+        }
+        return; // card clicks handle navigation when paths remain unvisited
+      }
 
       const slide = YC.engine.graph.slides.get(slideId);
       if (!slide) return;

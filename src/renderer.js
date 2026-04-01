@@ -363,21 +363,17 @@ YC.renderers.barChart = function(slide, step) {
 
     detail.appendChild(segCard);
 
-    // ── Running total card ──
-    const totalCard = el('div', 'detail-card detail-card-total');
-    totalCard.appendChild(el('div', 'detail-total-label', { text: 'Running Total' }));
+    // ── Running total card (scoped to active chart only) ──
+    const activeChart = charts[activeChartIdx];
+    const activeRevealedSegs = revealedByChart[activeChartIdx];
+    const runningTotal = activeRevealedSegs.reduce((sum, seg) => sum + seg.value, 0);
 
-    // Running total = sum of all revealed segments
-    let runningTotal = 0;
-    let gS2 = 0;
-    for (const chart of charts) {
-      for (const seg of chart.segments) {
-        gS2++;
-        if (gS2 <= step) runningTotal += seg.value;
-      }
-    }
-    // Format: if original values used currency symbols, show matching format
-    const sampleRaw = charts[0]?.segments[0]?.rawValue || '';
+    const totalCard = el('div', 'detail-card detail-card-total');
+    const totalLabel = activeChart.label ? `${activeChart.label} Total` : 'Running Total';
+    totalCard.appendChild(el('div', 'detail-total-label', { text: totalLabel }));
+
+    // Format: match currency symbol from first segment of active chart
+    const sampleRaw = activeChart.segments[0]?.rawValue || '';
     let totalStr;
     if (sampleRaw.includes('$')) totalStr = '$' + runningTotal.toLocaleString();
     else if (sampleRaw.includes('%')) totalStr = runningTotal.toLocaleString() + '%';
@@ -635,7 +631,7 @@ YC.renderers.pulse = function(slide, step) {
   const visibleSegs = d.segments.slice(0, step);
 
   if (d.viz === 'ring') {
-    vizArea.appendChild(YC.renderers._pulseRing(visibleSegs, defaultColors));
+    vizArea.appendChild(YC.renderers.donutRing(visibleSegs, d.segments, defaultColors));
   } else if (d.viz === 'line') {
     vizArea.appendChild(YC.renderers._pulseLine(visibleSegs, d.segments, defaultColors));
   } else {
@@ -644,31 +640,29 @@ YC.renderers.pulse = function(slide, step) {
 
   s.appendChild(vizArea);
 
-  // Detail card (last revealed segment)
-  const activeSeg = visibleSegs[visibleSegs.length - 1];
-  if (activeSeg) {
-    const segIdx = visibleSegs.length - 1;
-    const colorVar = activeSeg.color || defaultColors[segIdx % defaultColors.length];
-    const detail = el('div', 'pulse-detail');
+  // Stacking pill history — all revealed segments, newest at bottom
+  if (visibleSegs.length > 0) {
+    const history = el('div', 'pulse-history');
+    visibleSegs.forEach((seg, idx) => {
+      const age = visibleSegs.length - 1 - idx; // 0 = newest (bottom)
+      if (age > 3) return; // hide very old items
+      const colorVar = seg.color || defaultColors[idx % defaultColors.length];
+      const pill = el('div', 'pulse-pill');
+      pill.dataset.age = age;
 
-    const card = el('div', 'detail-card detail-card-segment');
-    card.style.borderLeftColor = resolveColor(colorVar);
+      const swatch = el('div', 'pulse-pill-swatch');
+      swatch.style.background = resolveColor(colorVar);
+      pill.appendChild(swatch);
 
-    const badgeRow = el('div', 'detail-badge-row');
-    badgeRow.appendChild(el('div', 'detail-badge', { text: step }));
-    badgeRow.appendChild(el('div', 'detail-name', { text: activeSeg.name }));
-    card.appendChild(badgeRow);
+      pill.appendChild(el('div', 'pulse-pill-name', { text: seg.name }));
 
-    const valEl = el('div', 'detail-value', { text: activeSeg.rawValue || String(activeSeg.value) });
-    valEl.style.color = resolveColor(colorVar);
-    card.appendChild(valEl);
+      const val = el('div', 'pulse-pill-value', { text: seg.rawValue || String(seg.value) });
+      val.style.color = resolveColor(colorVar);
+      pill.appendChild(val);
 
-    if (activeSeg.description) {
-      card.appendChild(el('div', 'detail-desc', { text: activeSeg.description }));
-    }
-
-    detail.appendChild(card);
-    s.appendChild(detail);
+      history.appendChild(pill);
+    });
+    s.appendChild(history);
   }
 
   const dots = YC.renderers.dotIndicator(d.segments.length, step);
@@ -677,9 +671,11 @@ YC.renderers.pulse = function(slide, step) {
   return s;
 };
 
-YC.renderers._pulseRing = function(segs, defaultColors) {
+// ── Reusable donut ring ────────────────────────────────────────────
+// segs: visible segments to draw; allSegs: all segments (for total scale)
+YC.renderers.donutRing = function(segs, allSegs, defaultColors, size) {
+  size = size || 260;
   const NS = 'http://www.w3.org/2000/svg';
-  const size = 260;
   const cx = size / 2, cy = size / 2;
   const outerR = size * 0.42;
   const innerR = outerR * 0.55;
@@ -692,13 +688,15 @@ YC.renderers._pulseRing = function(segs, defaultColors) {
   svg.setAttribute('height', size);
   svg.style.overflow = 'visible';
 
-  const total = segs.reduce((a, s) => a + s.value, 0) || 1;
-  const gapDeg = 2;
+  // Total is always the full dataset so the arc represents partial fill
+  const total = (allSegs || segs).reduce((a, s) => a + s.value, 0) || 1;
+  const totalSegs = (allSegs || segs).length;
+  const gapDeg = totalSegs > 1 ? 2 : 0;
   let cumAngle = -90;
 
   segs.forEach((seg, i) => {
     const colorVar = seg.color || defaultColors[i % defaultColors.length];
-    const span = (seg.value / total) * 360 - (segs.length > 1 ? gapDeg : 0);
+    const span = (seg.value / total) * 360 - gapDeg;
     const startRad = (cumAngle * Math.PI) / 180;
     const endRad   = ((cumAngle + span) * Math.PI) / 180;
 
@@ -708,7 +706,6 @@ YC.renderers._pulseRing = function(segs, defaultColors) {
     path.setAttribute('stroke-width', strokeW);
 
     if (span >= 359.5) {
-      // Full circle — use two semicircular arcs
       const x1 = cx + midR * Math.cos(startRad);
       const y1 = cy + midR * Math.sin(startRad);
       const xM = cx + midR * Math.cos(startRad + Math.PI);
@@ -724,10 +721,15 @@ YC.renderers._pulseRing = function(segs, defaultColors) {
     }
     svg.appendChild(path);
 
-    cumAngle += span + (segs.length > 1 ? gapDeg : 0);
+    cumAngle += span + gapDeg;
   });
 
   return svg;
+};
+
+// Keep old name as alias for backward compatibility
+YC.renderers._pulseRing = function(segs, defaultColors) {
+  return YC.renderers.donutRing(segs, segs, defaultColors);
 };
 
 YC.renderers._pulseLine = function(visSegs, allSegs, defaultColors) {
