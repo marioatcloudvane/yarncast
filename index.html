@@ -5,6 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>YarnCast</title>
   <link rel="stylesheet" href="styles/theme.css">
+  <style>
+  :root {
+    --color-primary:      #1a2b4a;
+    --color-accent-1:     #6b9bc3;
+    --color-accent-2:     #3d7ab5;
+    --color-accent-3:     #2d6a9f;
+    --color-accent-4:     #4a90c4;
+    --color-accent-5:     #1a3a5c;
+    --color-bg:           #e8f0f6;
+    --color-text-heading: #1a2b4a;
+  }
+
+  /* Sequence slide: previous nodes must contrast against --color-bg */
+  .seq-node.previous {
+    background: transparent;
+    border: 2px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+    color: color-mix(in srgb, var(--color-primary) 50%, transparent);
+    opacity: 1;
+  }
+
+  /*
+   * The animator sets img.style.filter inline when adding a new active item.
+   * When that item later becomes inactive the inline style wins over the
+   * stylesheet rule, leaving a white icon on a transparent circle (invisible).
+   * !important is the only CSS-side way to override an inline style.
+   */
+  .icon-circle.inactive img { filter: brightness(0) opacity(0.3) !important; }
+  </style>
   <link rel="stylesheet" href="styles/slides.css">
   <link rel="stylesheet" href="styles/tree.css">
   <link rel="stylesheet" href="styles/presenter.css">
@@ -17,219 +45,270 @@
        See FEATURE_SPEC.md for the full format reference.
   ════════════════════════════════════════════════════════════════ -->
   <script type="text/markdown" id="deck">
-duration: 20
-title: YarnCast v2 Demo
+duration: 10
+title: Deine KI ist im Blindflug
 
 [mosaic]
-1. lightning.svg | What's New
-2. chart.svg | Data
-3. compass.svg | Navigation
-4. branch.svg | Flow
+1. lightning.svg | Der Weckruf
+2. compass.svg | Die Antwort
 
 ---
 id: cover
 type: title
-next: thesis
+next: audience-q1
+
+# Deine KI ist im Blindflug.
+## Data Products sind der Radar.
+### Mario Meir-Huber
+
+---
+id: audience-q1
+type: statement
+weight: light
+next: audience-q2
 mosaic-highlight: 1
 
-# YarnCast v2
-## The Speaker's Instrument
-### 2026
----
-id: thesis
-type: statement
-next: the-shift
-weight: heavy
-transition: vanish
-mood: gravity
+Wer von euch arbeitet gerade an AI Use Cases?
 
-The audience is not your audience. The room is.
+---
+id: audience-q2
+type: statement
+weight: light
+next: reality-check-1
+mosaic-highlight: 1
+
+Wer will Agents bauen?
+
+---
+id: reality-check-1
+type: statement
+weight: heavy
+next: reality-check-2
+mosaic-highlight: 1
+
+Und wer hat alle Daten bereits in einem modernen Data Stack?
+
+---
+id: reality-check-2
+type: statement
+weight: heavy
+next: reality-check-3
+mosaic-highlight: 1
+
+Wer hat Daten mit Data Contracts nach ODCS versehen?
+
+---
+id: reality-check-3
+type: statement
+weight: heavy
+next: reality-check-4
+mosaic-highlight: 1
+
+Wer hat für alle Datenquellen Source System Profiles?
+
+---
+id: reality-check-4
+type: statement
+weight: heavy
+next: still-want-agents
+mosaic-highlight: 1
+
+Wer hat alle Daten in einem Datenkatalog mit vollständigen Metadaten?
+
+---
+id: still-want-agents
+type: statement
+weight: heavy
+mood: gravity
+next: ai-failure-stat
+mosaic-highlight: 1
+
+Und wer will jetzt immer noch Agenten bauen?
+
+---
+id: ai-failure-stat
+type: metric
+background: navy
+next: model-not-guilty
+mosaic-highlight: 1
+
+95%
+der AI Use-Cases schaffen es nicht in Produktion.
+
+---
+id: model-not-guilty
+type: statement
+weight: heavy
+next: stakes, gap-slide, unit-econ-opener
+mosaic-highlight: 1
+
+Was, wenn das AI Modell nicht daran schuld ist?
+
+---
+id: stakes
+type: comparison
+next: diagnosis
+mosaic-highlight: 2
+
+[left]
+icon: x.svg
+label: Bisher
+heading: Falsches Dashboard.
+body: Ein falsches Dashboard ist ärgerlich. Jemand merkt es, korrigiert es, das Business geht weiter.
+tagline: Ärgerlich. Behebbar. Vergessen.
+
+[right]
+icon: lightning.svg
+label: Mit AI
+heading: Falsche Daten. Echter Schaden.
+body: Ein KI-Agent, der auf falschen Daten Entscheidungen trifft, erzeugt Fehler automatisiert und in großem Maßstab.
+tagline: Gefährlich. Skalierbar. Teuer.
+
+---
+id: diagnosis
+type: mosaic-reveal
+next: the-shift
+mosaic-highlight: 2
+
+# Das eigentliche Problem.
+
+1. compass.svg | Niemand weiß, welche Daten es gibt.
+2. x.svg | Niemand weiß, wem sie gehören.
+3. x.svg | Niemand weiß, ob sie stimmen.
+4. lightning.svg | Und trotzdem bauen alle Agents.
+
 ---
 id: the-shift
-type: tension
-next: metric-demo
-mosaic-highlight: 2
-
-[before]
-# The Old Way
-body: A fixed script, delivered to a passive audience, in a pre-determined order.
-
-[after]
-# The New Way
-body: A living conversation — branching, responsive, shaped by the room in real time.
----
-id: metric-demo
-type: metric
-next: branch-explore
-background: navy
-ambient: on
-mosaic-highlight: 2
-
-47%
-Reduction in audience drop-off
-Compared to linear decks of the same length
----
-id: branch-explore
-type: hero
-next: path-sequence, path-pulse, path-classic, demo-mosaic-reveal
-hero-position: left
-hero-icon: branch.svg
-hero-label: EXPLORE V2
-hero-color: --color-accent-2
-category: New Slide Types
-
-YarnCast v2 adds six new slide types. Choose a path to see them.
----
-id: path-sequence
-type: sequence
-next: convergence
-mosaic-highlight: 3
-
-# How a Talk Comes Together
-
-1. Discovery
-   The speaker reads the room in the first two minutes.
-
-2. Navigation
-   Branch points let the audience guide the depth of coverage.
-
-3. Resolution
-   Convergence slides reunite all paths at the key moment.
-
-4. Landing
-   A statement or blackout gives the audience space to absorb.
----
-id: path-pulse
-type: pulse
-next: convergence
-viz: ring
-ambient: on
-mosaic-highlight: 2
-
-# Where Attention Goes
-
-- First 90 seconds | 45 | --color-accent-1
-  The window when impressions form. Never waste it on housekeeping.
-- Core narrative | 35 | --color-accent-2
-  The work the slides actually do.
-- Branch exploration | 15 | --color-accent-3
-  Audience-directed depth. The most memorable part.
-- Wrap-up | 5 | --color-accent-4
-  Brief. The audience already knows where you landed.
----
-id: path-classic
-type: bar-chart
-next: convergence
-mosaic-highlight: 2
-
-# Slide Type Usage in the Wild
-
-[chart: YarnCast v1]
-- Title + Hero | 20 | --color-accent-2
-  Entry points and transitions.
-- Numbered + Icon | 45 | --color-accent-1
-  Step-by-step reveals dominate.
-- Comparison | 20 | --color-accent-3
-  The VS moment.
-- Bar Chart | 15 | --color-accent-4
-  Data moments.
-
-[chart: YarnCast v2]
-- Statement + Metric | 25 | --color-accent-2
-  High-impact anchor slides.
-- Tension + Sequence | 30 | --color-accent-1
-  Narrative and process.
-- Pulse + Spotlight | 20 | --color-accent-3
-  Data and image moments.
-- Classic types | 25 | --color-accent-4
-  Unchanged and fully compatible.
----
-id: demo-mosaic-reveal
-type: mosaic-reveal
-next: demo-layers
-
-# Our Platform Pillars
-
-1. compass.svg | Navigation
-2. lightning.svg | Performance
-3. chart.svg | Analytics
-4. branch.svg | Branching
-5. check.svg | Reliability
-6. x.svg | Error Handling
----
-id: demo-layers
-type: layers
-shape: pyramid
-next: demo-timeline
-
-# Our Platform Architecture
-
-1. Infrastructure | Kubernetes, bare-metal, multi-region
-2. Data Layer | Postgres, Redis, event streaming
-3. Platform Services | Auth, billing, feature flags
-4. Application | The product teams build here
-5. Experience | What 2 million users actually see
----
-id: demo-timeline
-type: timeline
-next: demo-annotate
-
-# From Idea to Launch
-
-1. 2023-Q1 | Research | Interviewed 200 speakers about their pain points.
-2. 2023-Q3 | Prototype | Built the first engine in a weekend hackathon.
-3. 2024-01 | Alpha | 12 early adopters, 47 presentations delivered.
-4. 2024-06 | Beta | Branching engine and presenter view ship.
-5. 2025-09 | Launch | Open source release on GitHub.
----
-id: demo-annotate
-type: annotate
-image: architecture.svg
-next: convergence
-
-1. 15,25 | Slide Parser | Converts markdown to a slide graph
-2. 50,20 | Render Engine | Builds DOM for each slide type
-3. 80,40 | Animator | Handles all transitions and reveals
-4. 50,75 | Presenter View | Speaker's private cockpit
----
-id: convergence
-type: blackout
-next: light-statement
-ambient: on
-
-A moment before the next idea.
----
-id: light-statement
 type: statement
-next: final-numbered
-weight: light
+weight: heavy
+transition: vanish
+next: dp-definition
+mosaic-highlight: 2
 
-Every talk is different. That is the point.
+Was wenn das Problem nie die KI war? Was wenn es immer die Daten waren?
+
 ---
-id: final-numbered
-type: numbered
-next: thank-you
+id: dp-definition
+type: hero
+hero-position: left
+hero-icon: compass.svg
+hero-label: DEFINITION
+hero-color: --color-accent-2
+category: Data Products
+next: what-changes
+mosaic-highlight: 2
 
-# What You Can Do Now
+Ein Data Product behandelt Daten wie ein Produkt: mit einem Eigentümer, einem Qualitätsversprechen, einem Vertrag und einem Konsumenten.
 
-1. Use the New Types
-   statement, metric, tension, pulse, sequence, blackout, spotlight — all ready.
-
-2. Press F for Focus Mode
-   Dim the slide and highlight any region with a click.
-
-3. Press M for Mosaic
-   Show the audience a structural overview at any time.
-
-4. Press P for Presenter View
-   Open a private cockpit with time tracking and neighbourhood cards.
 ---
-id: thank-you
-type: title
+id: what-changes
+type: sequence
+direction: horizontal
+next: end-blackout
+mosaic-highlight: 2
 
-# Thank You
-## Press T for the map
-### github.com/you/yarncast
+# Was sich konkret ändert.
+
+1. Daten finden statt suchen
+   Ein Katalog macht Daten auffindbar. Kein Suchen mehr, kein Fragen mehr.
+2. Von hoffen zu vertrauen
+   Quality Gates stellen sicher, dass Daten halten, was sie versprechen.
+3. Daten für AI bereitstellen
+   Contracts definieren verbindlich und maschinenlesbar, was ein Data Product liefert.
+
+---
+id: gap-slide
+type: icon-bullets
+next: drive-slide
+mosaic-highlight: 2
+
+# GAP: die drei Erfolgsfaktoren.
+
+1. governance.svg | Governance
+   Klare Regeln, Verantwortlichkeiten und Qualitätsversprechen. Ohne Governance kein Vertrauen in Daten.
+2. architecture.svg | Architecture
+   Die technische Grundlage muss skalierbar, interoperabel und auf Data Products ausgelegt sein.
+3. people.svg | People
+   Technologie allein reicht nicht. Ohne die richtigen Menschen und eine datengetriebene Kultur scheitert jedes Programm.
+
+---
+id: drive-slide
+type: icon-bullets
+next: end-blackout
+mosaic-highlight: 2
+
+# DRIVE: der Weg zur Wertschöpfung.
+
+1. retrieval.svg | Data Retrieval
+   Datenquellen identifizieren, zugänglich machen und mit klaren Eigentümern versehen.
+2. integration.svg | Integration
+   Daten verbinden, harmonisieren und als konsumierbare Produkte bereitstellen.
+3. value.svg | Value Extraction
+   Aus Daten messbaren Geschäftswert erzeugen. Mit KI, Reporting und automatisierten Entscheidungen.
+
+---
+id: unit-econ-opener
+type: comparison
+next: napkin-test
+mosaic-highlight: 2
+
+[left]
+icon: x.svg
+label: Der 47-Tab Business Case
+heading: Niemand versteht die Ökonomie.
+body: Rigorose Analyse erzeugt Komplexität, die verschleiert, dass niemand wirklich weiß, ob es funktioniert.
+tagline: Komplex. Verwirrend. Unehrlich.
+
+[right]
+icon: check.svg
+label: Der Napkin-Test
+heading: 60 Sekunden. Eine Serviette.
+body: Können Sie die Wirtschaftlichkeit Ihres Data- oder AI-Produkts in 60 Sekunden auf einer Serviette erklären?
+tagline: Klar. Ehrlich. Entscheidbar.
+
+---
+id: napkin-test
+type: mosaic-reveal
+next: cfio-pitch
+mosaic-highlight: 2
+
+# Der Napkin-Test.
+
+1. compass.svg | Unit Value: Was ist eine Werteinheit?
+2. x.svg | Aktuelle Kosten: Was kostet diese Einheit heute?
+3. lightning.svg | AI-gestützte Kosten: Was wird sie mit dem neuen System kosten?
+4. chart.svg | Marge pro Einheit: Aktuelle Kosten minus neue Kosten
+5. branch.svg | Jährliches Volumen: Wie viele Einheiten pro Jahr?
+6. value.svg | Jährlicher Wert: Marge × Volumen
+
+---
+id: cfio-pitch
+type: sequence
+direction: horizontal
+next: feasibility
+mosaic-highlight: 2
+
+# Der 60-Sekunden-CFO-Pitch.
+
+1. Heutiger Aufwand
+   10.000 Dokumente × 60 € = 600.000 €/Jahr
+2. AI-gestützter Workflow
+   20 € pro Dokument (statt 60 €)
+3. Jährliche Einsparung
+   400.000 € pro Jahr
+4. Amortisation
+   Unter 6 Monaten
+
+---
+id: feasibility
+type: image
+image: feasibility.png
+next: end-blackout
+mosaic-highlight: 2
+
+---
+id: end-blackout
+type: blackout
   </script>
   <!-- ═══════════════════════════════════════════════════════════════
        END OF PRESENTATION CONTENT

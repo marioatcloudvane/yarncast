@@ -516,6 +516,8 @@ YC.renderers.render = function(slide, step) {
     case 'layers':        return YC.renderers.layers(slide, s || 1);
     case 'timeline':      return YC.renderers.timeline(slide, s || 1);
     case 'annotate':      return YC.renderers.annotate(slide, s || 1);
+    case 'image':         return YC.renderers.image(slide);
+    case 'svg-reveal':    return YC.renderers.svgReveal(slide, s !== undefined ? s : 0);
     default: {
       const err = el('div', 'slide slide-error');
       err.innerHTML = `<h1>Unknown type</h1><p>${slide.type}</p>`;
@@ -1278,6 +1280,108 @@ YC.renderers.annotate = function(slide, step) {
   s.appendChild(layer);
 
   const dots = YC.renderers.dotIndicator(items.length, step);
+  if (dots) s.appendChild(dots);
+
+  return s;
+};
+
+// ── v4 New Renderers ───────────────────────────────────────────────
+
+// ── 19. Image ─────────────────────────────────────────────────────
+
+YC.renderers.image = function(slide) {
+  const d = slide.data;
+  const s = el('div', 'slide slide-image');
+
+  if (!d.image) {
+    s.classList.add('slide-image-error');
+    s.appendChild(el('div', 'image-error-msg', { text: 'No image specified. Add an image field to use the image slide type.' }));
+    return s;
+  }
+
+  const img = el('img', 'image-img', {
+    src: './images/' + d.image,
+    alt: d.caption || '',
+    style: 'object-position: ' + (d.focus || 'center center'),
+  });
+
+  img.onerror = function() {
+    s.querySelector('.image-caption-gradient')?.remove();
+    s.querySelector('.image-caption')?.remove();
+    this.replaceWith(el('div', 'image-error-msg', {
+      text: `Image not found: ${d.image}. Check the images/ folder.`
+    }));
+    s.classList.add('slide-image-error');
+  };
+
+  s.appendChild(img);
+
+  if (d.caption) {
+    s.appendChild(el('div', 'image-caption-gradient'));
+    s.appendChild(el('div', 'image-caption', { text: d.caption }));
+  }
+
+  return s;
+};
+
+// ── 20. SVG Reveal ────────────────────────────────────────────────
+
+YC.renderers.svgReveal = function(slide, step) {
+  const d = slide.data;
+  const s = el('div', 'slide slide-svg-reveal');
+
+  // Error: no svg field
+  if (!d.svg) {
+    s.classList.add('slide-svg-reveal-error');
+    s.appendChild(el('div', 'svg-reveal-error-msg', { text: 'No SVG specified. Add an svg field to use the svg-reveal slide type.' }));
+    return s;
+  }
+
+  // Error: svg failed to load
+  if (d.svgContent === null) {
+    s.classList.add('slide-svg-reveal-error');
+    s.appendChild(el('div', 'svg-reveal-error-msg', { text: `SVG not found: ${d.svg}. Check the images/ folder and ensure the file is accessible.` }));
+    return s;
+  }
+
+  // Heading
+  const headingEl = el('div', 'svg-reveal-heading');
+  headingEl.dataset.hasHeading = d.heading ? 'true' : 'false';
+  headingEl.textContent = d.heading || '';
+  s.appendChild(headingEl);
+
+  // Canvas
+  const canvas = el('div', 'svg-reveal-canvas');
+  canvas.innerHTML = d.svgContent;
+
+  const svgEl = canvas.querySelector('svg');
+  if (svgEl) {
+    const stepValues = d.stepValues;
+    const isFinalState = step >= stepValues.length && stepValues.length > 0;
+
+    svgEl.querySelectorAll('[data-step]').forEach(stepEl => {
+      const sv = parseInt(stepEl.getAttribute('data-step'), 10);
+      if (isNaN(sv) || sv <= 0) return;
+      const idx = stepValues.indexOf(sv);
+      if (idx < 0) return;
+
+      stepEl.style.transition = 'none';
+      if (idx < step - 1) {
+        stepEl.style.opacity = isFinalState ? '1' : '0.7';
+        stepEl.style.transform = 'translateY(0)';
+      } else if (idx === step - 1) {
+        stepEl.style.opacity = '1';
+        stepEl.style.transform = 'translateY(0)';
+      } else {
+        stepEl.style.opacity = '0';
+        stepEl.style.transform = 'translateY(0)';
+      }
+    });
+  }
+
+  s.appendChild(canvas);
+
+  const dots = YC.renderers.dotIndicator(slide.stepCount, step);
   if (dots) s.appendChild(dots);
 
   return s;

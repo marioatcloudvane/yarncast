@@ -21,7 +21,7 @@ YC.engine = {
 
   // ── Init ──────────────────────────────────────────────────────────
 
-  init() {
+  async init() {
     const deckEl = document.getElementById('deck');
     if (!deckEl) { YC.engine._fatal('No #deck element found in index.html.'); return; }
 
@@ -43,6 +43,9 @@ YC.engine = {
 
     YC.engine.graph = result;
     YC.engine.visitedBranches = new Set();
+
+    // Preload SVG files for svg-reveal slides
+    await YC.svgReveal.preload(result);
 
     // Detect presenter mode
     const isPresenter = new URLSearchParams(window.location.search).has('presenter');
@@ -202,6 +205,8 @@ YC.engine = {
             await YC.animate.timelineReveal(slideEl, slide, newStep);
           } else if (slide.type === 'annotate') {
             await YC.animate.annotateReveal(slideEl, slide, newStep);
+          } else if (slide.type === 'svg-reveal') {
+            await YC.animate.svgRevealStep(slideEl, slide, newStep);
           }
         }
         if (YC.presenter) YC.presenter._broadcast({ type: 'state', slideId, step: newStep, history: YC.engine.history });
@@ -334,6 +339,14 @@ YC.engine = {
           const slideEl = pane?.querySelector('.slide');
           if (slideEl) {
             await YC.animate.annotateRevealBack(slideEl, slide, newState.step);
+            return;
+          }
+        }
+        if (slide && slide.type === 'svg-reveal') {
+          const pane = document.getElementById('slide-container').querySelector('.slide-pane.active');
+          const slideEl = pane?.querySelector('.slide');
+          if (slideEl) {
+            await YC.animate.svgRevealStepBack(slideEl, slide, newState.step);
             return;
           }
         }
@@ -850,4 +863,61 @@ YC.mosaic = {
     }
     YC.ambient.resume();
   }
+};
+
+// ── SVG Reveal Infrastructure ─────────────────────────────────────
+
+YC.svgReveal = {
+
+  async preload(graph) {
+    const svgSlides = [];
+    for (const [, slide] of graph.slides) {
+      if (slide.type === 'svg-reveal' && slide.data.svg) {
+        svgSlides.push(slide);
+      }
+    }
+
+    if (svgSlides.length === 0) return;
+
+    const results = await Promise.allSettled(
+      svgSlides.map(slide =>
+        fetch('./images/' + slide.data.svg).then(r => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.text();
+        })
+      )
+    );
+
+    results.forEach((result, i) => {
+      const slide = svgSlides[i];
+      if (result.status === 'fulfilled') {
+        const svgText = result.value;
+        slide.data.svgContent = svgText;
+
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(svgText, 'image/svg+xml');
+        const uniqueSteps = new Set();
+        doc.querySelectorAll('[data-step]').forEach(el => {
+          const v = parseInt(el.getAttribute('data-step'), 10);
+          if (!isNaN(v) && v > 0) uniqueSteps.add(v);
+        });
+        const sorted = [...uniqueSteps].sort((a, b) => a - b);
+        slide.data.stepValues = sorted;
+        slide.stepCount = sorted.length;
+      } else {
+        console.warn(`[YarnCast] Svg-reveal "${slide.id}": failed to load "${slide.data.svg}". ${result.reason?.message || result.reason}`);
+        slide.data.svgContent = null;
+        slide.data.stepValues = [];
+        slide.stepCount = 0;
+      }
+    });
+  },
+
+  _updateDots(slideEl, slide, step) {
+    const dots    = slideEl.querySelector('.dot-indicator');
+    const newDots = YC.renderers.dotIndicator(slide.stepCount, step);
+    if (dots && newDots)  dots.replaceWith(newDots);
+    else if (dots)        dots.remove();
+    else if (newDots)     slideEl.appendChild(newDots);
+  },
 };

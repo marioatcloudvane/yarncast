@@ -1308,3 +1308,123 @@ YC.animate.sequenceMorphBack = function(slideEl, slide, newStep) {
     }, 320);
   });
 };
+
+// ── SVG Reveal step ────────────────────────────────────────────────
+
+YC.animate.svgRevealStep = function(slideEl, slide, step) {
+  return new Promise(resolve => {
+    const svgEl = slideEl.querySelector('.svg-reveal-canvas svg');
+    if (!svgEl) { resolve(); return; }
+
+    const stepValues = slide.data.stepValues;
+    if (!stepValues || stepValues.length === 0) { resolve(); return; }
+
+    const newStepVal  = stepValues[step - 1];
+    const isFinalState = step >= stepValues.length;
+
+    if (YC.engine.reducedMotion) {
+      svgEl.querySelectorAll('[data-step]').forEach(el => {
+        const sv = parseInt(el.getAttribute('data-step'), 10);
+        const idx = stepValues.indexOf(sv);
+        if (idx < 0) return;
+        el.style.transition = 'none';
+        if (idx < step) el.style.opacity = isFinalState ? '1' : '0.7';
+      });
+      svgEl.querySelectorAll(`[data-step="${newStepVal}"]`).forEach(el => {
+        el.style.opacity = '1';
+        el.style.transform = 'translateY(0)';
+      });
+      YC.svgReveal._updateDots(slideEl, slide, step);
+      requestAnimationFrame(resolve);
+      return;
+    }
+
+    // Dim prior steps
+    stepValues.slice(0, step - 1).forEach(sv => {
+      svgEl.querySelectorAll(`[data-step="${sv}"]`).forEach(el => {
+        el.style.transition = 'opacity 200ms ease-out';
+        el.style.opacity = isFinalState ? '1' : '0.7';
+      });
+    });
+
+    // Set start state for new step (no transition)
+    svgEl.querySelectorAll(`[data-step="${newStepVal}"]`).forEach(el => {
+      el.style.transition = 'none';
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(0.5rem)';
+    });
+
+    // Force reflow, then play fade-and-rise
+    svgEl.getBoundingClientRect();
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        svgEl.querySelectorAll(`[data-step="${newStepVal}"]`).forEach(el => {
+          el.style.transition = 'opacity 350ms cubic-bezier(0.4,0,0.2,1), transform 350ms cubic-bezier(0.4,0,0.2,1)';
+          el.style.opacity = '1';
+          el.style.transform = 'translateY(0)';
+        });
+      });
+    });
+
+    YC.svgReveal._updateDots(slideEl, slide, step);
+    setTimeout(resolve, 380);
+  });
+};
+
+YC.animate.svgRevealStepBack = function(slideEl, slide, step) {
+  return new Promise(resolve => {
+    const svgEl = slideEl.querySelector('.svg-reveal-canvas svg');
+    if (!svgEl) { resolve(); return; }
+
+    const stepValues = slide.data.stepValues;
+    if (!stepValues || stepValues.length === 0) { resolve(); return; }
+
+    const departingStepVal = stepValues[step];
+    const restoredStepVal  = step > 0 ? stepValues[step - 1] : null;
+
+    if (YC.engine.reducedMotion) {
+      if (departingStepVal !== undefined) {
+        svgEl.querySelectorAll(`[data-step="${departingStepVal}"]`).forEach(el => {
+          el.style.transition = 'none'; el.style.opacity = '0';
+        });
+      }
+      if (restoredStepVal !== null) {
+        svgEl.querySelectorAll(`[data-step="${restoredStepVal}"]`).forEach(el => {
+          el.style.transition = 'none'; el.style.opacity = '1';
+        });
+      }
+      if (step === 0) {
+        svgEl.querySelectorAll('[data-step]').forEach(el => {
+          el.style.transition = 'none'; el.style.opacity = '0';
+        });
+      }
+      YC.svgReveal._updateDots(slideEl, slide, step);
+      requestAnimationFrame(resolve);
+      return;
+    }
+
+    if (departingStepVal !== undefined) {
+      svgEl.querySelectorAll(`[data-step="${departingStepVal}"]`).forEach(el => {
+        el.style.transition = 'opacity 200ms ease-out';
+        el.style.opacity = '0';
+      });
+    }
+
+    if (restoredStepVal !== null) {
+      svgEl.querySelectorAll(`[data-step="${restoredStepVal}"]`).forEach(el => {
+        el.style.transition = 'opacity 200ms ease-out';
+        el.style.opacity = '1';
+      });
+    }
+
+    if (step === 0) {
+      svgEl.querySelectorAll('[data-step]').forEach(el => {
+        el.style.transition = 'opacity 200ms ease-out';
+        el.style.opacity = '0';
+      });
+    }
+
+    YC.svgReveal._updateDots(slideEl, slide, step);
+    setTimeout(resolve, 220);
+  });
+};

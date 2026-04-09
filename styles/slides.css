@@ -203,7 +203,11 @@ html, body {
   transition: background-color 0.3s, color 0.3s;
 }
 .num-circle.active   { background: var(--color-accent-1); color: #fff; }
-.num-circle.inactive { background: color-mix(in srgb, var(--color-accent-1) 15%, white); color: var(--color-text-heading); }
+.num-circle.inactive {
+  background: transparent;
+  border: 2px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+  color: color-mix(in srgb, var(--color-primary) 50%, transparent);
+}
 .item-label {
   font-size: var(--font-size-small);
   font-weight: 600;
@@ -270,14 +274,17 @@ html, body {
   transition: background-color 0.3s;
 }
 .icon-circle.active   { background: var(--color-accent-1); }
-.icon-circle.inactive { background: color-mix(in srgb, var(--color-accent-1) 15%, white); }
+.icon-circle.inactive {
+  background: transparent;
+  border: 2px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+}
 .icon-circle img {
   width: 2.5em;
   height: 2.5em;
   object-fit: contain;
 }
 .icon-circle.active img   { filter: brightness(0) invert(1); }
-.icon-circle.inactive img { filter: none; }
+.icon-circle.inactive img { filter: brightness(0) opacity(0.3); }
 .icon-badge {
   width: 1.6em;
   height: 1.6em;
@@ -1518,4 +1525,116 @@ html, body {
   color: var(--color-text-muted);
   font-size: var(--font-size-body);
   text-align: center;
+}
+
+/* ── v4 NEW SLIDE TYPES ──────────────────────────────────────────── */
+
+/* ── Image ───────────────────────────────────────────────────────── */
+.slide-image {
+  position: relative;
+  overflow: hidden;
+  background: #1a1a1a;
+  padding: 0;
+}
+.slide-image .image-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.slide-image .image-caption-gradient {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 6rem;
+  background: linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 100%);
+  pointer-events: none;
+  z-index: 2;
+}
+.slide-image .image-caption {
+  position: absolute;
+  bottom: 1.5rem;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: var(--font-size-caption);
+  font-weight: 400;
+  color: #ffffff;
+  z-index: 3;
+  pointer-events: none;
+  padding: 0 var(--slide-padding);
+}
+.slide-image.slide-image-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: var(--slide-padding);
+}
+.slide-image .image-error-msg {
+  color: rgba(255,255,255,0.4);
+  font-size: var(--font-size-body);
+  max-width: 32em;
+  line-height: 1.5;
+}
+
+/* ── SVG Reveal ──────────────────────────────────────────────────── */
+.slide-svg-reveal {
+  padding: var(--slide-padding);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  background: var(--color-bg);
+  gap: 0.75em;
+}
+.svg-reveal-heading {
+  font-size: calc(var(--font-size-title) * 0.85);
+  font-weight: 800;
+  color: var(--color-text-heading);
+  text-align: center;
+  flex-shrink: 0;
+}
+.svg-reveal-heading[data-has-heading="false"] {
+  display: none;
+}
+.svg-reveal-canvas {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.svg-reveal-canvas svg {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+}
+.svg-reveal-canvas [data-step] {
+  transition: opacity 350ms cubic-bezier(0.4,0,0.2,1),
+              transform 350ms cubic-bezier(0.4,0,0.2,1);
+}
+.slide-svg-reveal.slide-svg-reveal-error {
+  align-items: center;
+  justify-content: center;
+  background: #1a1a1a;
+}
+.slide-svg-reveal .svg-reveal-error-msg {
+  color: rgba(255,255,255,0.4);
+  font-size: var(--font-size-body);
+  max-width: 32em;
+  line-height: 1.5;
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .svg-reveal-canvas [data-step] {
+    transition: none;
+  }
 }

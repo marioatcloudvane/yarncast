@@ -136,6 +136,8 @@ YC._parseSlide = function(chunk, errors) {
     case 'layers':         slide = YC._parseLayers(base, meta, body); break;
     case 'timeline':       slide = YC._parseTimeline(base, meta, body); break;
     case 'annotate':       slide = YC._parseAnnotate(base, meta, body); break;
+    case 'image':          slide = YC._parseImage(base, meta, body); break;
+    case 'svg-reveal':     slide = YC._parseSvgReveal(base, meta, body); break;
     default:
       errors.push(`Slide "${meta.id}" has unknown type "${meta.type}".`);
       return null;
@@ -652,6 +654,46 @@ YC._parseTimeline = function(base, meta, body) {
 
   base.data = { heading, hasValidDates, items };
   base.stepCount = items.length;
+  return base;
+};
+
+// ── Image ──────────────────────────────────────────────────────────
+
+YC._parseImage = function(base, meta, body) {
+  const image = meta['image'] || '';
+  if (!image) {
+    console.warn(`[YarnCast] Image slide "${base.id}" has no image field.`);
+  }
+  base.data = {
+    image,
+    caption: meta['caption'] || '',
+    focus:   meta['focus']   || 'center center',
+  };
+  base.stepCount = 0;
+  return base;
+};
+
+// ── SVG Reveal ─────────────────────────────────────────────────────
+
+YC._parseSvgReveal = function(base, meta, body) {
+  const svg = meta['svg'] || '';
+  if (!svg) {
+    console.warn(`[YarnCast] Svg-reveal slide "${base.id}" has no svg field.`);
+  }
+
+  let heading = '';
+  for (const line of body.split('\n')) {
+    const tl = line.trim();
+    if (tl.startsWith('# ')) { heading = tl.slice(2).trim(); break; }
+  }
+
+  base.data = {
+    svg,
+    heading,
+    svgContent: null,   // populated during preload
+    stepValues: [],     // populated during preload
+  };
+  base.stepCount = 0;   // updated during preload
   return base;
 };
 

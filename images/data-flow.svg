@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#aab4c4"/>
+    </marker>
+  </defs>
+
+  <!-- Stage: always visible -->
+  <rect width="800" height="480" fill="#f4f6f9"/>
+
+  <!-- Title -->
+  <text x="400" y="36" text-anchor="middle" font-family="system-ui,sans-serif" font-size="18" font-weight="700" fill="#1a2b4a">Data Product Flow</text>
+
+  <!-- Zone containers (dashed outlines) -->
+  <!-- Ingestion zone -->
+  <rect x="30" y="60" width="210" height="360" rx="10" fill="none" stroke="#ccd3de" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="135" y="82" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="700" fill="#8a96a8" letter-spacing="0.08em">INGESTION</text>
+
+  <!-- Processing zone -->
+  <rect x="295" y="60" width="210" height="360" rx="10" fill="none" stroke="#ccd3de" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="400" y="82" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="700" fill="#8a96a8" letter-spacing="0.08em">PROCESSING</text>
+
+  <!-- Delivery zone -->
+  <rect x="560" y="60" width="210" height="360" rx="10" fill="none" stroke="#ccd3de" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="665" y="82" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="700" fill="#8a96a8" letter-spacing="0.08em">DELIVERY</text>
+
+  <!-- Step 1: Raw Sources box in Ingestion zone -->
+  <g data-step="1">
+    <rect x="55" y="160" width="160" height="70" rx="7" fill="#dbeafe" stroke="#3d7ab5" stroke-width="1.5"/>
+    <text x="135" y="191" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1a2b4a">Raw Sources</text>
+    <text x="135" y="210" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#4a6080">Events · Files · APIs</text>
+  </g>
+
+  <!-- Step 2: Arrow + Transform box in Processing zone -->
+  <g data-step="2">
+    <line x1="215" y1="195" x2="293" y2="195" stroke="#aab4c4" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="320" y="160" width="160" height="70" rx="7" fill="#e0f2e9" stroke="#2d8a5f" stroke-width="1.5"/>
+    <text x="400" y="191" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1a2b4a">Transform</text>
+    <text x="400" y="210" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#4a6080">Validate · Enrich</text>
+  </g>
+
+  <!-- Step 3: Arrow + Data Product box in Delivery zone -->
+  <g data-step="3">
+    <line x1="480" y1="195" x2="558" y2="195" stroke="#aab4c4" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <rect x="585" y="155" width="160" height="80" rx="7" fill="#fff7e0" stroke="#c89a2e" stroke-width="2"/>
+    <text x="665" y="189" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1a2b4a">Data Product</text>
+    <text x="665" y="208" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#4a6080">Governed · Versioned</text>
+  </g>
+
+  <!-- Step 4: Consumers -->
+  <g data-step="4">
+    <line x1="665" y1="235" x2="615" y2="300" stroke="#aab4c4" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <line x1="665" y1="235" x2="715" y2="300" stroke="#aab4c4" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+    <!-- Consumer 1 -->
+    <circle cx="605" cy="330" r="26" fill="#f0e8ff" stroke="#7c4dbd" stroke-width="1.5"/>
+    <text x="605" y="334" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="700" fill="#4a2080">BI</text>
+    <text x="605" y="372" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#8a96a8">Dashboards</text>
+
+    <!-- Consumer 2 -->
+    <circle cx="725" cy="330" r="26" fill="#f0e8ff" stroke="#7c4dbd" stroke-width="1.5"/>
+    <text x="725" y="334" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="700" fill="#4a2080">ML</text>
+    <text x="725" y="372" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#8a96a8">Models</text>
+
+    <text x="665" y="415" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="600" fill="#8a96a8">Consumers</text>
+  </g>
+</svg>
